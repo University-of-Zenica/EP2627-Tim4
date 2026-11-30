@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html lang="bs" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style th:replace="~{fragments/style :: css}"></style>
+    <title>Dodavanje proizvoda - BHPay</title>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap">
+        <a class="logo" href="/"><i></i>BHPay</a>
+        <nav class="nav">
+            <a href="/merchant/dashboard">Nazad na pregled</a>
+            <a href="/logout">Odjava</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap page">
+    <h1>Dodavanje novog proizvoda</h1>
+
+    <p class="lead">
+        Proizvod će automatski biti povezan s vašim trgovcem.
+    </p>
+
+    <p class="notice" th:if="${error}" th:text="${error}"></p>
+
+    <div class="panel" style="padding:24px;max-width:680px">
+
+        <form method="post" action="/merchant/products">
+
+            <label for="name">Naziv proizvoda</label>
+            <input id="name" name="name" type="text"
+                   maxlength="150" required
+                   th:value="${name}"
+                   placeholder="Npr. Domaći džem od šljiva">
+
+            <label for="description">Opis</label>
+            <textarea id="description" name="description"
+                      maxlength="500" rows="4"
+                      th:text="${description}"
+                      placeholder="Kratak opis proizvoda"></textarea>
+
+            <label for="category">Kategorija</label>
+            <input id="category" name="category" type="text"
+                   maxlength="80"
+                   th:value="${category}"
+                   placeholder="Npr. Domaći proizvodi">
+
+            <label for="price">Cijena (KM)</label>
+            <input id="price" name="price" type="number"
+                   min="0.01" step="0.01" required
+                   th:value="${price}"
+                   placeholder="0.00">
+
+            <button class="btn" type="submit">
+                Sačuvaj proizvod
+            </button>
+
+            <a href="/merchant/dashboard" style="margin-left:12px">
+                Odustani
+            </a>
+
+        </form>
+    </div>
+</main>
+
+</body>
+</html>

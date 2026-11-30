@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="bs" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style th:replace="~{fragments/style :: css}"></style>
+    <title>Pregled trgovca - BHPay</title>
+</head>
+<body>
+<header class="topbar">
+    <div class="wrap">
+        <a class="logo" href="/"><i></i>BHPay</a>
+        <nav class="nav">
+            <a href="/">Prodavnica</a>
+            <a href="/merchant/dashboard">Moj profil trgovca</a>
+            <a href="/logout">Odjava</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap page">
+    <h1 th:if="${merchant != null}" th:text="${merchant.name}">
+        Moj trgovac
+    </h1>
+    <h1 th:if="${merchant == null}">Profil trgovca</h1>
+
+    <p class="lead">
+        Pregled podataka, vlastitih proizvoda, narudžbi i finansijskog stanja.
+    </p>
+
+    <p class="notice" th:if="${param.productAdded}">
+        Proizvod je uspješno dodan u vašu ponudu.
+    </p>
+
+    <p class="notice" th:if="${error}" th:text="${error}"></p>
+
+    <section th:if="${merchant != null}">
+
+        <div class="panel" style="padding:24px;margin-bottom:24px">
+            <h2>Podaci trgovca</h2>
+            <p><strong>JIB:</strong>
+                <span th:text="${merchant.jib}"></span>
+            </p>
+            <p><strong>IBAN:</strong>
+                <span th:text="${merchant.iban}"></span>
+            </p>
+            <p><strong>Stopa provizije BHPay-a:</strong>
+                <span th:text="${merchant.commissionRate}"></span>%
+            </p>
+            <p><strong>Grad:</strong>
+                <span th:text="${merchant.city}"></span>
+            </p>
+        </div>
+
+        <h2>Finansijski pregled</h2>
+
+        <div class="stats">
+            <div class="stat">
+                <b th:text="|${revenue} KM|">0.00 KM</b>
+                <span>Ukupan promet</span>
+            </div>
+            <div class="stat">
+                <b th:text="|${commission} KM|">0.00 KM</b>
+                <span>Provizija BHPay-a</span>
+            </div>
+            <div class="stat">
+                <b th:text="|${payout} KM|">0.00 KM</b>
+                <span>Neto iznos za trgovca</span>
+            </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;
+                    align-items:center;gap:16px;flex-wrap:wrap;margin:28px 0 12px">
+            <h2>Moji proizvodi</h2>
+            <a class="btn" href="/merchant/products/new">
+                + Dodaj proizvod
+            </a>
+        </div>
+
+        <div class="panel table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Naziv</th>
+                    <th>Kategorija</th>
+                    <th>Opis</th>
+                    <th>Cijena (KM)</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="product : ${products}">
+                    <td th:text="${product.name}">Proizvod</td>
+                    <td th:text="${product.category}">Kategorija</td>
+                    <td th:text="${product.description}">Opis</td>
+                    <td th:text="${product.price}">0.00</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(products)}">
+                    <td colspan="4">Još nemate dodanih proizvoda.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 style="margin-top:32px">Moje narudžbe</h2>
+
+        <div class="panel table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Kupac</th>
+                    <th>Email</th>
+                    <th>Proizvod</th>
+                    <th>Iznos (KM)</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="ord : ${orders}">
+                    <td th:text="${ord.id}">1</td>
+                    <td th:text="${ord.customerName}">Kupac</td>
+                    <td th:text="${ord.customerEmail}">Email</td>
+                    <td th:text="${ord.productName}">Proizvod</td>
+                    <td th:text="${ord.amount}">0.00</td>
+                    <td th:text="${ord.status}">STATUS</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(orders)}">
+                    <td colspan="6">Još nemate narudžbi.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+</main>
+</body>
+</html>
