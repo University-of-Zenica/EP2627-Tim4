@@ -13,4 +13,5 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
     boolean existsByJib(String jib);
     boolean existsByIban(String iban);
     List<Merchant> findByActiveTrue();
+    Optional<Merchant> findByUserId(Long userId);
 }
