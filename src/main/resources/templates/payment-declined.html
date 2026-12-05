@@ -9,6 +9,17 @@
     <style>
         .ticket-head.err { background: #B83A2E; }
         .pill.err { background: #FEE2E2; color: #991B1B; }
+        .reason-box {
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            border-left: 4px solid #B83A2E;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            font-size: 14px;
+            color: #7F1D1D;
+        }
+        .reason-box strong { display: block; margin-bottom: 4px; }
     </style>
     <title>Plaćanje odbijeno - BHPay</title>
 </head>
@@ -26,17 +37,27 @@
                 <path d="M22 22l20 20M42 22L22 42"/>
             </svg>
             <h1>Plaćanje odbijeno</h1>
-            <p th:text="${tx.bankResponseMessage}">Banka je odbila transakciju.</p>
+            <p>Transakcija nije mogla biti odobrena od strane banke izdavaoca.</p>
         </div>
         <div class="ticket-body">
+            <div class="reason-box">
+                <strong>Razlog odbijanja transakcije:</strong>
+                <span th:text="${tx.bankResponseMessage ?: 'Banka izdavalac je odbila autorizaciju.'}">Razlog odbijanja</span>
+            </div>
+
             <dl>
                 <div class="r"><dt>Narudžba</dt><dd>#<span th:text="${order.id}">1</span></dd></div>
                 <div class="r"><dt>Referenca</dt><dd th:text="${tx.transactionReference}">BHP-0000</dd></div>
                 <div class="r"><dt>Proizvod</dt><dd th:text="${order.productName}">Proizvod</dd></div>
-                <div class="r" th:if="${tx.cardDetails != null}"><dt>Kartica</dt><dd th:text="${tx.cardDetails.maskedCardNumber}">****</dd></div>
+                <div class="r" th:if="${tx.cardDetails != null}"><dt>Kartica</dt><dd><span th:text="${tx.cardDetails.cardBrand}">VISA</span> (<span th:text="${tx.cardDetails.maskedCardNumber}">****</span>)</dd></div>
                 <div class="r"><dt>Iznos</dt><dd><span th:text="${tx.amountBam}">0.00</span> KM</dd></div>
                 <div class="r"><dt>Status</dt><dd><span class="pill err" th:text="${tx.status}">DECLINED</span></dd></div>
             </dl>
+
+            <p class="note" style="margin-top: 14px;">
+                Preporuka: Provjerite raspoloživo stanje na računu, ispravnost SMS OTP koda ili pokušajte plaćanje drugom karticom.
+            </p>
+
             <div class="actions">
                 <a class="btn" th:href="@{/gateway/pay/{id}(id=${order.id})}">Pokušaj ponovo</a>
                 <a class="btn ghost" href="/">Nazad u prodavnicu</a>
