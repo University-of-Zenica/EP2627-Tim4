@@ -56,11 +56,14 @@
             <form action="/gateway/3ds/verify" method="POST" style="margin-top: 20px;">
                 <input type="hidden" name="txRef" th:value="${tx.transactionReference}" />
 
-                <label for="otpCode">Jednokratni SMS kod (testni kod: 123456)</label>
-                <input id="otpCode" class="otp-field" type="text" name="otpCode" maxlength="6" required placeholder="123456" autocomplete="off" />
+                <label for="otpCode">Jednokratni SMS kod — 6 cifara (testni kod: 123456)</label>
+                <input id="otpCode" class="otp-field" type="text" name="otpCode"
+                       inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6"
+                       required placeholder="123456" autocomplete="one-time-code"
+                       oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" />
 
                 <button type="submit" class="btn block">Potvrdi transakciju</button>
-                <p class="note">Kod je poslan na broj telefona registrovan u banci izdavaocu.</p>
+                <p class="note">Imate maksimalno 3 pokušaja za unos ispravnog 6-cifrenog SMS koda.</p>
             </form>
         </div>
     </div>
