@@ -13,17 +13,21 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class PaymentGatewayService {
 
     private static final BigDecimal EUR_EXCHANGE_RATE = new BigDecimal("1.95583");
     private static final BigDecimal THREE_DS_THRESHOLD = new BigDecimal("15.00");
+    private static final int MAX_3DS_ATTEMPTS = 3;
 
     private final PaymentTransactionRepository transactionRepository;
     private final CardDetailsRepository cardDetailsRepository;
     private final OrderRepository orderRepository;
+    private final Map<String, Integer> threeDsAttempts = new ConcurrentHashMap<>();
 
     public PaymentGatewayService(PaymentTransactionRepository transactionRepository,
                                  CardDetailsRepository cardDetailsRepository,
@@ -33,13 +37,22 @@ public class PaymentGatewayService {
         this.orderRepository = orderRepository;
     }
 
-    /** Kreira početnu PENDING transakciju za narudžbu ako već ne postoji. */
     @Transactional
     public PaymentTransaction initiateTransaction(Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Narudžba ne postoji: " + orderId));
 
-        return transactionRepository.findByOrderId(orderId).orElseGet(() -> {
+        return transactionRepository.findByOrderId(orderId).map(existing -> {
+            if (existing.getStatus() == TransactionStatus.DECLINED) {
+                existing.setStatus(TransactionStatus.PENDING);
+                existing.setThreeDSecureVerified(false);
+                existing.setBankResponseMessage(null);
+                existing.setCompletedAt(null);
+                threeDsAttempts.remove(existing.getTransactionReference());
+                return transactionRepository.save(existing);
+            }
+            return existing;
+        }).orElseGet(() -> {
             PaymentTransaction tx = new PaymentTransaction();
             tx.setOrder(order);
             tx.setAmountBam(order.getAmount());
@@ -60,27 +73,30 @@ public class PaymentGatewayService {
         }
 
         String cleanNumber = rawCardNumber == null ? "" : rawCardNumber.replaceAll("[\\s-]+", "");
+        String cleanExpiry = expiryDate == null ? "" : expiryDate.trim();
+        String cleanCvv = cvv == null ? "" : cvv.trim();
 
         if (cardHolderName == null || cardHolderName.trim().length() < 3) {
-            throw new IllegalArgumentException("Unesite ispravno ime i prezime vlasnika kartice.");
+            throw new IllegalArgumentException("Unesite ispravno ime i prezime vlasnika kartice (min. 3 znaka).");
         }
         if (!isValidLuhn(cleanNumber)) {
-            throw new IllegalArgumentException("Broj kartice nije validan (neuspjela Luhn provjera).");
+            throw new IllegalArgumentException("Broj kartice nije validan (neuspjela Luhn provjera kontrolne cifre).");
         }
-        if (!isValidExpiryDate(expiryDate)) {
-            throw new IllegalArgumentException("Kartica je istekla ili format datuma (MM/YY) nije ispravan.");
+        if (!isValidExpiryDate(cleanExpiry)) {
+            throw new IllegalArgumentException("Kartica je istekla ili format datuma isteka (MM/YY) nije ispravan.");
         }
-        if (cvv == null || !cvv.matches("\\d{3,4}")) {
-            throw new IllegalArgumentException("CVV sigurnosni kod mora imati 3 ili 4 cifre.");
+        if (!cleanCvv.matches("\\d{3,4}")) {
+            throw new IllegalArgumentException("CVV sigurnosni kod mora sadržavati tačno 3 ili 4 cifre.");
         }
 
         String brand = detectCardBrand(cleanNumber);
         String masked = "**** **** **** " + cleanNumber.substring(cleanNumber.length() - 4);
         String token = "tok_" + UUID.randomUUID().toString().replace("-", "");
 
-        CardDetails card = new CardDetails(cardHolderName.trim().toUpperCase(), masked, brand, expiryDate.trim(), token);
+        CardDetails card = new CardDetails(cardHolderName.trim().toUpperCase(), masked, brand, cleanExpiry, token);
         cardDetailsRepository.save(card);
         tx.setCardDetails(card);
+        threeDsAttempts.remove(txRef);
 
         if (tx.getAmountBam().compareTo(THREE_DS_THRESHOLD) <= 0) {
             tx.setThreeDSecureVerified(false);
@@ -98,10 +114,31 @@ public class PaymentGatewayService {
         if (tx.getCardDetails() == null) {
             throw new IllegalStateException("Podaci kartice nisu uneseni.");
         }
-        if (!"123456".equals(otpCode)) {
-            throw new IllegalArgumentException("Neispravan 3D Secure OTP kod. (Testni kod je 123456)");
+
+        String cleanOtp = otpCode == null ? "" : otpCode.trim();
+        if (!cleanOtp.matches("\\d{6}")) {
+            throw new IllegalArgumentException("3D Secure OTP kod mora sadržavati tačno 6 cifara.");
         }
 
+        if (!"123456".equals(cleanOtp)) {
+            int attempts = threeDsAttempts.merge(txRef, 1, Integer::sum);
+            int remaining = MAX_3DS_ATTEMPTS - attempts;
+
+            if (remaining <= 0) {
+                threeDsAttempts.remove(txRef);
+                tx.setStatus(TransactionStatus.DECLINED);
+                tx.setBankResponseMessage("Odbijeno (Kod 55): Prekoračen maksimalan broj pogrešnih 3D Secure OTP pokušaja.");
+                tx.setCompletedAt(LocalDateTime.now());
+                Order order = tx.getOrder();
+                order.setStatus("OTKAZANO");
+                orderRepository.save(order);
+                return transactionRepository.save(tx);
+            }
+
+            throw new IllegalArgumentException("Neispravan 3D Secure OTP kod. Preostalo pokušaja: " + remaining + ". (Testni kod: 123456)");
+        }
+
+        threeDsAttempts.remove(txRef);
         tx.setThreeDSecureVerified(true);
         String last4 = tx.getCardDetails().getMaskedCardNumber().substring(15);
         return authorizeWithBank(tx, last4);
