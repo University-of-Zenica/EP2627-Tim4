@@ -31,14 +31,35 @@
                 <th>Cijena</th>
                 <th>Količina</th>
                 <th>Ukupno</th>
+                <th>Akcije</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="item : ${cart.items}">
                 <td th:text="${item.product.name}">Naziv</td>
                 <td><span th:text="${item.product.price}">0.00</span> KM</td>
-                <td th:text="${item.quantity}">1</td>
+                <td>
+                    <form action="/cart/update" method="post" style="display:inline;">
+                        <input type="hidden" name="productId" th:value="${item.product.id}" />
+                        <input type="hidden" name="quantity" th:value="${item.quantity - 1}" />
+                        <button type="submit">-</button>
+                    </form>
+
+                    <span style="margin: 0 8px;" th:text="${item.quantity}">1</span>
+
+                    <form action="/cart/update" method="post" style="display:inline;">
+                        <input type="hidden" name="productId" th:value="${item.product.id}" />
+                        <input type="hidden" name="quantity" th:value="${item.quantity + 1}" />
+                        <button type="submit">+</button>
+                    </form>
+                </td>
                 <td><span th:text="${item.subtotal}">0.00</span> KM</td>
+                <td>
+                    <form action="/cart/remove" method="post" style="display:inline;">
+                        <input type="hidden" name="productId" th:value="${item.product.id}" />
+                        <button type="submit">Ukloni</button>
+                    </form>
+                </td>
             </tr>
             </tbody>
         </table>

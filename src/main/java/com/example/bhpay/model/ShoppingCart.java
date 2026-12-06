@@ -2,6 +2,7 @@ package com.example.bhpay.model;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 public class ShoppingCart {
@@ -42,6 +43,25 @@ public class ShoppingCart {
             }
         }
         items.add(new CartItem(product, 1));
+    }
+
+    public void updateQuantity(Long productId, int newQuantity) {
+        Iterator<CartItem> iterator = items.iterator();
+        while (iterator.hasNext()) {
+            CartItem item = iterator.next();
+            if (item.getProduct().getId().equals(productId)) {
+                if (newQuantity <= 0) {
+                    iterator.remove();
+                } else {
+                    item.setQuantity(newQuantity);
+                }
+                return;
+            }
+        }
+    }
+
+    public void removeProduct(Long productId) {
+        items.removeIf(item -> item.getProduct().getId().equals(productId));
     }
 
     public int getTotalCount() {

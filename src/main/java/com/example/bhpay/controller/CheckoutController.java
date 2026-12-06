@@ -81,6 +81,32 @@ public class CheckoutController {
         return "redirect:/cart";
     }
 
+    @PostMapping("/cart/update")
+    public String updateCartQuantity(@RequestParam Long productId,
+                                     @RequestParam int quantity,
+                                     HttpSession session) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
+        }
+
+        ShoppingCart cart = getOrCreateCart(session, loggedUser);
+        cart.updateQuantity(productId, quantity);
+        return "redirect:/cart";
+    }
+
+    @PostMapping("/cart/remove")
+    public String removeFromCart(@RequestParam Long productId, HttpSession session) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
+        }
+
+        ShoppingCart cart = getOrCreateCart(session, loggedUser);
+        cart.removeProduct(productId);
+        return "redirect:/cart";
+    }
+
     @GetMapping("/cart")
     public String viewCart(HttpSession session, Model model) {
         User loggedUser = getLoggedUser(session);
@@ -118,6 +144,8 @@ public class CheckoutController {
 
         model.addAttribute("cart", cart);
         model.addAttribute("loggedUser", loggedUser);
+        model.addAttribute("defaultName", loggedUser.getFullName() != null ? loggedUser.getFullName() : "");
+        model.addAttribute("defaultEmail", loggedUser.getEmail() != null ? loggedUser.getEmail() : "");
         return "checkout";
     }
 
