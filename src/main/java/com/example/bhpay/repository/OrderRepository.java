@@ -10,4 +10,6 @@ import java.util.List;
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
     List<Order> findByMerchantIdOrderByIdDesc(Long merchantId);
+    List<Order> findByCustomerIdOrderByIdDesc(Long customerId);
+
 }

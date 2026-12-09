@@ -14,6 +14,7 @@
     <nav class="nav">
         <a href="/" aria-current="page">Prodavnica</a>
         <a th:if="${loggedUser == null or loggedUser.role == 'KUPAC'}" href="/cart">Korpa (<span th:text="${cartCount}">0</span>)</a>
+        <a th:if="${loggedUser != null and loggedUser.role == 'KUPAC'}" href="/my-orders">Moje narudžbe</a>
         <a th:if="${loggedUser != null and loggedUser.role == 'TRGOVAC'}"
            href="/merchant/dashboard">Trgovac</a>
         <span th:if="${loggedUser != null}" th:text="${loggedUser.fullName}">Korisnik</span>

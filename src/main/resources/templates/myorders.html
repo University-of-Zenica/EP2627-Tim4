@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="bs" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style th:replace="~{fragments/style :: css}"></style>
+    <title>Moje narudžbe - BHPay</title>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+    <a class="logo" href="/"><i></i>BHPay</a>
+    <nav class="nav">
+        <a href="/">Prodavnica</a>
+        <a th:if="${loggedUser == null or loggedUser.role == 'KUPAC'}" href="/cart">Korpa (<span th:text="${cartCount}">0</span>)</a>
+        <a th:if="${loggedUser != null and loggedUser.role == 'KUPAC'}" href="/my-orders" aria-current="page">Moje narudžbe</a>
+        <a th:if="${loggedUser != null and loggedUser.role == 'TRGOVAC'}" href="/merchant/dashboard">Trgovac</a>
+        <span th:if="${loggedUser != null}" th:text="${loggedUser.fullName}">Korisnik</span>
+        <a th:if="${loggedUser != null}" href="/logout">Odjava</a>
+        <a th:if="${loggedUser == null}" href="/login">Prijava</a>
+    </nav>
+</div></header>
+
+<main class="wrap shop">
+    <h2>Moje narudžbe</h2>
+    <p class="lead">Pregled svih vaših narudžbi i trenutnog statusa plaćanja.</p>
+
+    <div th:if="${#lists.isEmpty(orders)}">
+        <p>Još uvijek nemate nijednu narudžbu.</p>
+        <a class="btn" href="/">Pogledaj ponudu</a>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(orders)}">
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+            <tr>
+                <th>Narudžba</th>
+                <th>Proizvod</th>
+                <th>Trgovac</th>
+                <th>Iznos</th>
+                <th>Status</th>
+                <th>Akcija</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="order : ${orders}">
+                <td>#<span th:text="${order.id}">1</span></td>
+                <td th:text="${order.productName}">Naziv proizvoda</td>
+                <td th:text="${order.merchant != null ? order.merchant.name : '-'}">Trgovac</td>
+                <td><span th:text="${order.amount}">0.00</span> KM</td>
+                <td th:text="${order.status}">NA_CEKANJU</td>
+                <td>
+                    <a th:if="${order.status == 'NA_CEKANJU'}" th:href="@{/gateway/pay/{id}(id=${order.id})}">Nastavi plaćanje</a>
+                    <a th:if="${order.status == 'PLACENO'}" th:href="@{/payment-success/{id}(id=${order.id})}">Potvrda</a>
+                    <span th:if="${order.status != 'NA_CEKANJU' and order.status != 'PLACENO'}">-</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<p class="foot">Testno okruženje. Ne unosite prave podatke kartice.</p>
+</body>
+</html>

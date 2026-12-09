@@ -194,4 +194,18 @@ public class CheckoutController {
         model.addAttribute("loggedUser", loggedUser);
         return "admin-orders";
     }
+
+    @GetMapping("/my-orders")
+    public String myOrders(HttpSession session, Model model) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLoginWithMessage("Prijavite se da biste vidjeli svoje narudžbe");
+        }
+
+        ShoppingCart cart = getOrCreateCart(session, loggedUser);
+        model.addAttribute("orders", orderService.getOrdersByCustomerId(loggedUser.getId()));
+        model.addAttribute("loggedUser", loggedUser);
+        model.addAttribute("cartCount", cart.getTotalCount());
+        return "my-orders";
+    }
 }
