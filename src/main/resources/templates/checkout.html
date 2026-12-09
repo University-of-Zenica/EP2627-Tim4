@@ -34,10 +34,10 @@
                 <input type="hidden" name="productId" th:value="${product.id}" />
 
                 <label for="customerName">Ime i prezime</label>
-                <input id="customerName" type="text" name="customerName" required placeholder="npr. Amina Memić" />
+                <input id="customerName" type="text" name="customerName" th:value="${defaultName}" required placeholder="npr. Amina Memić" />
 
                 <label for="customerEmail">Email</label>
-                <input id="customerEmail" type="email" name="customerEmail" required placeholder="amina@unze.ba" />
+                <input id="customerEmail" type="email" name="customerEmail" th:value="${defaultEmail}" required placeholder="amina@unze.ba" />
 
                 <button type="submit" class="btn block">Plati karticom</button>
                 <p class="note">Ovo je simulacija plaćanja. Prava kartica se ne naplaćuje.</p>
