@@ -206,6 +206,6 @@ public class CheckoutController {
         model.addAttribute("orders", orderService.getOrdersByCustomerId(loggedUser.getId()));
         model.addAttribute("loggedUser", loggedUser);
         model.addAttribute("cartCount", cart.getTotalCount());
-        return "my-orders";
+        return "myorders";
     }
 }
