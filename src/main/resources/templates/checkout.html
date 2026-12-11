@@ -25,7 +25,8 @@
                 <h2 th:text="${product.name}">Proizvod</h2>
                 <div class="line"><span>Prodaje</span><span th:text="${product.merchant.name}">Trgovac</span></div>
                 <div class="line"><span>Grad</span><span th:text="${product.merchant.city}">Grad</span></div>
-                <div class="line"><span>Za platiti</span><span class="total"><span th:text="${product.price}">0.00</span> KM</span></div>
+                <div class="line"><span>Količina u korpi</span><span th:text="${cart.totalCount}">1</span></div>
+                <div class="line"><span>Za platiti</span><span class="total"><span th:text="${checkoutAmount}">0.00</span> KM</span></div>
             </div>
         </section>
 

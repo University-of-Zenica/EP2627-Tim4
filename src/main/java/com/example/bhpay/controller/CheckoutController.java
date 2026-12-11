@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import java.math.BigDecimal;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -130,18 +131,25 @@ public class CheckoutController {
         }
 
         ShoppingCart cart = getOrCreateCart(session, loggedUser);
+        Product product = null;
+
         if (productId != null) {
-            Product product = productService.getProductById(productId);
+            product = productService.getProductById(productId);
             if (product == null) {
                 return "redirect:/";
             }
-            model.addAttribute("product", product);
         } else if (!cart.getItems().isEmpty()) {
-            model.addAttribute("product", cart.getItems().get(0).getProduct());
+            product = cart.getItems().get(0).getProduct();
         } else {
             return "redirect:/";
         }
 
+        BigDecimal checkoutAmount = !cart.getItems().isEmpty()
+                ? cart.getTotalAmount()
+                : product.getPrice();
+
+        model.addAttribute("product", product);
+        model.addAttribute("checkoutAmount", checkoutAmount);
         model.addAttribute("cart", cart);
         model.addAttribute("loggedUser", loggedUser);
         model.addAttribute("defaultName", loggedUser.getFullName() != null ? loggedUser.getFullName() : "");
@@ -159,11 +167,17 @@ public class CheckoutController {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
         }
 
+        ShoppingCart cart = getOrCreateCart(session, loggedUser);
         Order savedOrder = orderService.createOrder(productId, customerName, customerEmail);
+
+        BigDecimal totalToPay = !cart.getItems().isEmpty()
+                ? cart.getTotalAmount()
+                : savedOrder.getAmount();
+
+        savedOrder.setAmount(totalToPay);
         savedOrder.setCustomer(loggedUser);
         orderRepository.save(savedOrder);
 
-        ShoppingCart cart = getOrCreateCart(session, loggedUser);
         cart.clear();
 
         return "redirect:/gateway/pay/" + savedOrder.getId();

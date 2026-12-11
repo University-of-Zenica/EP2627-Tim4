@@ -6,6 +6,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     <style th:replace="~{fragments/style :: css}"></style>
+    <style>
+        .pill.err { background: #FEE2E2; color: #991B1B; }
+    </style>
     <title>Moje narudžbe - BHPay</title>
 </head>
 <body>
@@ -21,23 +24,31 @@
     </nav>
 </div></header>
 
-<main class="wrap shop">
-    <h2>Moje narudžbe</h2>
-    <p class="lead">Pregled svih vaših narudžbi i trenutnog statusa plaćanja.</p>
+<main class="wrap page">
+    <h1>Moje narudžbe</h1>
+    <p class="lead">Pregled svih vaših narudžbi, datuma kreiranja, iznosa i trenutnog statusa plaćanja.</p>
 
-    <div th:if="${#lists.isEmpty(orders)}">
-        <p>Još uvijek nemate nijednu narudžbu.</p>
+    <div class="stats">
+        <div class="stat">
+            <b th:text="${#lists.size(orders)}">0</b>
+            <span>ukupno narudžbi</span>
+        </div>
+    </div>
+
+    <div class="panel" th:if="${#lists.isEmpty(orders)}">
+        <p style="margin-top: 0;">Još uvijek nemate nijednu narudžbu.</p>
         <a class="btn" href="/">Pogledaj ponudu</a>
     </div>
 
-    <div th:unless="${#lists.isEmpty(orders)}">
-        <table border="1" cellpadding="8" cellspacing="0">
+    <div class="panel table-wrap" th:unless="${#lists.isEmpty(orders)}">
+        <table>
             <thead>
             <tr>
-                <th>Narudžba</th>
+                <th>ID</th>
+                <th>Datum</th>
                 <th>Proizvod</th>
                 <th>Trgovac</th>
-                <th>Iznos</th>
+                <th class="num-r">Iznos (KM)</th>
                 <th>Status</th>
                 <th>Akcija</th>
             </tr>
@@ -45,10 +56,15 @@
             <tbody>
             <tr th:each="order : ${orders}">
                 <td>#<span th:text="${order.id}">1</span></td>
+                <td th:text="${order.createdAt != null ? #temporals.format(order.createdAt, 'dd.MM.yyyy HH:mm') : '-'}">11.12.2026 10:00</td>
                 <td th:text="${order.productName}">Naziv proizvoda</td>
                 <td th:text="${order.merchant != null ? order.merchant.name : '-'}">Trgovac</td>
-                <td><span th:text="${order.amount}">0.00</span> KM</td>
-                <td th:text="${order.status}">NA_CEKANJU</td>
+                <td class="num-r" th:text="${order.amount}">0.00</td>
+                <td>
+                    <span class="pill"
+                          th:classappend="${order.status == 'PLACENO'} ? '' : (${order.status == 'OTKAZANO'} ? 'err' : 'wait')"
+                          th:text="${order.status}">NA_CEKANJU</span>
+                </td>
                 <td>
                     <a th:if="${order.status == 'NA_CEKANJU'}" th:href="@{/gateway/pay/{id}(id=${order.id})}">Nastavi plaćanje</a>
                     <a th:if="${order.status == 'PLACENO'}" th:href="@{/payment-success/{id}(id=${order.id})}">Potvrda</a>
