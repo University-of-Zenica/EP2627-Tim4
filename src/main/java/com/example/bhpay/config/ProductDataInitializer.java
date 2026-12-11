@@ -35,6 +35,8 @@ public class ProductDataInitializer implements CommandLineRunner {
         Merchant med = merchantRepository.findByJib("4200000000022").orElseThrow();
         Merchant caj = merchantRepository.findByJib("4200000000033").orElseThrow();
         Merchant una = merchantRepository.findByJib("4200000000044").orElseThrow();
+        Merchant hercegovina = merchantRepository.findByJib("4200000000055").orElseThrow();
+        Merchant krajina = merchantRepository.findByJib("4200000000066").orElseThrow();
 
         productRepository.saveAll(List.of(
                 new Product("Domaća Bosanska Kafa (500g)", "Svježe mljevena bosanska kafa", "Kafa", new BigDecimal("12.50"), kahva),
@@ -50,11 +52,12 @@ public class ProductDataInitializer implements CommandLineRunner {
                 new Product("Čaj od Kamilice (50g)", "Ručno brana kamilica", "Čaj", new BigDecimal("4.50"), caj),
                 new Product("Čaj od Šipka (100g)", "Sušeni šipak", "Čaj", new BigDecimal("5.50"), med),
 
-                new Product("Domaći Ajvar (720g)", "Pečene paprike, bez konzervansa", "Specijaliteti", new BigDecimal("8.50"), una),
+                new Product("Domaći Ajvar (720g)", "Pečeni paprike, bez konzervansa", "Specijaliteti", new BigDecimal("8.50"), una),
                 new Product("Kajmak (500g)", "Domaći mladi kajmak", "Specijaliteti", new BigDecimal("9.00"), una),
-                new Product("Travnički Sir (400g)", "Polutvrdi bijeli sir", "Specijaliteti", new BigDecimal("11.00"), med),
-                new Product("Rahat Lokum (250g)", "Tradicionalni rahat lokum", "Slatkiši", new BigDecimal("6.00"), kahva),
-                new Product("Domaće Hurmašice (400g)", "Tradicionalni kolač zaliven agdom", "Slatkiši", new BigDecimal("7.50"), caj)
+                new Product("Travnički Sir (400g)", "Polutvrdi bijeli sir", "Specijaliteti", new BigDecimal("11.00"), hercegovina),
+                new Product("Hercegovački Kaduljin Med (500g)", "Domaći med iz Hercegovine", "Med", new BigDecimal("15.00"), hercegovina),
+                new Product("Krajiški Suhi Sir (400g)", "Domaći sir iz Krajine", "Specijaliteti", new BigDecimal("10.50"), krajina),
+                new Product("Rahat Lokum (250g)", "Tradicionalni rahat lokum", "Slatkiši", new BigDecimal("6.00"), krajina)
         ));
     }
 }
