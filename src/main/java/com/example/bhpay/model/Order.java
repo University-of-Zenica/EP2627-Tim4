@@ -3,6 +3,7 @@ package com.example.bhpay.model;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "orders")
@@ -25,8 +26,14 @@ public class Order {
     @JoinColumn(name = "user_id")
     private User customer;
 
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
     public User getCustomer() { return customer; }
     public void setCustomer(User customer) { this.customer = customer; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     private String productName;   // naziv u trenutku kupovine
 
@@ -37,7 +44,9 @@ public class Order {
     private String customerEmail;
     private String status;        // "NA_CEKANJU", "PLACENO", "OTKAZANO"
 
-    public Order() {}
+    public Order() {
+        this.createdAt = LocalDateTime.now();
+    }
 
     public Order(Product product, String customerName, String customerEmail) {
         this.product = product;
@@ -47,6 +56,7 @@ public class Order {
         this.customerName = customerName;
         this.customerEmail = customerEmail;
         this.status = "NA_CEKANJU";
+        this.createdAt = LocalDateTime.now();
     }
 
     public Long getId() { return id; }
