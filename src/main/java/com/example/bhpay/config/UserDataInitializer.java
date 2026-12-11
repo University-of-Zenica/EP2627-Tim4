@@ -6,11 +6,13 @@ import com.example.bhpay.service.PasswordHelper;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 
 @Configuration
 public class UserDataInitializer {
 
     @Bean
+    @Order(0)
     CommandLineRunner initUsers(UserRepository userRepository) {
         return args -> {
             if (!userRepository.existsByEmail("kupac@bhpay.ba")) {
@@ -23,7 +25,7 @@ public class UserDataInitializer {
             }
             if (!userRepository.existsByEmail("trgovac@bhpay.ba")) {
                 userRepository.save(new User(
-                        "Trgovac Test",
+                        "Bosanska Kahva d.o.o.",
                         "trgovac@bhpay.ba",
                         PasswordHelper.hashSha256("123456"),
                         "TRGOVAC"

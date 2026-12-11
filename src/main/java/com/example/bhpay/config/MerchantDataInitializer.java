@@ -60,8 +60,23 @@ public class MerchantDataInitializer implements CommandLineRunner {
                             "BA675520000000000044",
                             new BigDecimal("1.90"),
                             "Bihać"
+                    ),
+                    new Merchant(
+                            "Hercegovačka Riznica",
+                            "4200000000055",
+                            "BA041010000000000055",
+                            new BigDecimal("2.40"),
+                            "Mostar"
+                    ),
+                    new Merchant(
+                            "Krajiška Trpeza",
+                            "4200000000066",
+                            "BA811290000000000066",
+                            new BigDecimal("2.10"),
+                            "Cazin"
+
                     )
-            ));
+                    ));
         }
 
         // Povezivanje svakog trgovca sa njegovim korisničkim računom
