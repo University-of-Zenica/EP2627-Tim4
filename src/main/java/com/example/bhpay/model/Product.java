@@ -38,6 +38,32 @@ public class Product {
         this.merchant = merchant;
     }
 
+    @Transient
+    public String getImageFile() {
+        String n = name != null ? name.toLowerCase() : "";
+        String c = category != null ? category.toLowerCase() : "";
+
+        if (n.contains("ajvar")) return "ajvar.png";
+        if (n.contains("bagrem")) return "bagremed.png";
+        if (n.contains("livad")) return "livadskimed.png";
+        if (n.contains("planin")) return "med1.jpg";
+        if (n.contains("kajmak")) return "kajmak2.jpg";
+        if (n.contains("kamilic")) return "kamilicacaj.jpg";
+        if (n.contains("nane")) return "nanacaj.png";
+        if (n.contains("rahat") || n.contains("lokum")) return "rahatlokum.webp";
+        if (n.contains("sipak") || n.contains("šipak") || n.contains("šipk")) return "sipak2.jpg";
+        if (n.contains("sir") || n.contains("travni")) return "travnickisir.jpg";
+        if (n.contains("mljev")) return "brazil.jpg";
+        if (n.contains("kaf") || n.contains("džezv") || n.contains("dzezv")) return "zlatnadzezva.jpg";
+
+        if (c.contains("med")) return "livadskimed.png";
+        if (c.contains("čaj") || c.contains("caj")) return "kamilicacaj.jpg";
+        if (c.contains("specijalitet")) return "ajvar.png";
+        if (c.contains("slatkiš") || c.contains("slatkis")) return "rahatlokum.webp";
+        return "zlatnadzezva.jpg";
+    }
+
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
