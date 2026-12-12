@@ -170,11 +170,15 @@ public class CheckoutController {
         ShoppingCart cart = getOrCreateCart(session, loggedUser);
         Order savedOrder = orderService.createOrder(productId, customerName, customerEmail);
 
-        BigDecimal totalToPay = !cart.getItems().isEmpty()
-                ? cart.getTotalAmount()
-                : savedOrder.getAmount();
+        if (!cart.getItems().isEmpty()) {
+            savedOrder.setAmount(cart.getTotalAmount());
+            String allItemsSummary = cart.getItems().stream()
+                    .map(item -> item.getProduct().getName() + " (x" + item.getQuantity() + ")")
+                    .reduce((a, b) -> a + ", " + b)
+                    .orElse(savedOrder.getProductName());
+            savedOrder.setProductName(allItemsSummary);
+        }
 
-        savedOrder.setAmount(totalToPay);
         savedOrder.setCustomer(loggedUser);
         orderRepository.save(savedOrder);
 
@@ -183,15 +187,25 @@ public class CheckoutController {
         return "redirect:/gateway/pay/" + savedOrder.getId();
     }
 
+
     @GetMapping("/payment-success/{id}")
-    public String paymentSuccess(@PathVariable Long id, Model model) {
+    public String paymentSuccess(@PathVariable Long id, HttpSession session, Model model) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLoginWithMessage("Prijavite se za pregled potvrde plaćanja");
+        }
+
         Order order = orderService.getOrderById(id);
-        if (order == null || !"PLACENO".equals(order.getStatus())) {
+        if (order == null || (order.getCustomer() != null && !order.getCustomer().getId().equals(loggedUser.getId()))) {
+            return "redirect:/";
+        }
+        if (!"PLACENO".equals(order.getStatus())) {
             return "redirect:/gateway/pay/" + id;
         }
         PaymentTransaction tx = transactionRepository.findByOrderId(id).orElse(null);
         model.addAttribute("order", order);
         model.addAttribute("tx", tx);
+        model.addAttribute("loggedUser", loggedUser);
         return "success";
     }
 
