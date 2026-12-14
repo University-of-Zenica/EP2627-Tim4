@@ -6,12 +6,33 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     <style th:replace="~{fragments/style :: css}"></style>
+    <style>
+        .slip-meta {
+            background: #F0FDF4;
+            border: 1px solid #BBF7D0;
+            color: #166534;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        @media print {
+            .topbar, .actions { display: none !important; }
+            body { background: #fff !important; }
+            .ticket { box-shadow: none !important; border: 1px solid #ccc !important; }
+        }
+    </style>
     <title>Plaćanje uspješno - BHPay</title>
 </head>
 <body>
 <header class="topbar"><div class="wrap">
     <a class="logo" href="/"><i></i>BHPay</a>
-    <nav class="nav"><a href="/">Prodavnica</a><a href="/admin/orders">Trgovac</a></nav>
+    <nav class="nav">
+        <a href="/">Prodavnica</a>
+        <a href="/my-orders">Moje narudžbe</a>
+    </nav>
 </div></header>
 
 <main class="wrap page">
@@ -19,13 +40,21 @@
         <div class="ticket-head">
             <svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>
             <h1>Plaćanje uspješno</h1>
-            <p>Hvala, <span th:text="${order.customerName}">Kupac</span>. Narudžba je primljena.</p>
+            <p>Hvala, <span th:text="${order.customerName}">Kupac</span>. Elektronska potvrda plaćanja.</p>
         </div>
         <div class="ticket-body">
+            <div class="slip-meta" th:if="${tx != null}" th:text="${tx.bankResponseMessage}">
+                Odobreno (Kod 00): Transakcija uspješno realizovana.
+            </div>
+
             <dl>
                 <div class="r"><dt>Narudžba</dt><dd>#<span th:text="${order.id}">1</span></dd></div>
                 <div class="r" th:if="${tx != null}"><dt>Referenca plaćanja</dt><dd th:text="${tx.transactionReference}">BHP-0000</dd></div>
-                <div class="r"><dt>Proizvod</dt><dd th:text="${order.productName}">Proizvod</dd></div>
+                <div class="r" th:if="${tx != null and tx.completedAt != null}">
+                    <dt>Datum i vrijeme</dt>
+                    <dd th:text="${#temporals.format(tx.completedAt, 'dd.MM.yyyy. HH:mm')}">12.12.2026. 23:55</dd>
+                </div>
+                <div class="r"><dt>Stavke narudžbe</dt><dd th:text="${order.productName}">Proizvod</dd></div>
                 <div class="r"><dt>Trgovac</dt><dd th:text="${order.merchant.name}">Trgovac</dd></div>
                 <div class="r" th:if="${tx != null and tx.cardDetails != null}">
                     <dt>Kartica</dt>
@@ -33,7 +62,7 @@
                 </div>
                 <div class="r" th:if="${tx != null}">
                     <dt>3D Secure</dt>
-                    <dd th:text="${tx.threeDSecureVerified} ? 'Verifikovano (OTP)' : 'Standardna provjera'">Standardna</dd>
+                    <dd th:text="${tx.threeDSecureVerified} ? 'Verifikovano (OTP)' : 'Standardna provjera (do 15 KM)'">Standardna</dd>
                 </div>
                 <div class="r">
                     <dt>Iznos</dt>
@@ -42,8 +71,9 @@
                 <div class="r"><dt>Status</dt><dd><span class="pill" th:text="${order.status}">PLACENO</span></dd></div>
             </dl>
             <div class="actions">
-                <a class="btn" href="/">Nastavi kupovinu</a>
-                <a class="btn ghost" href="/admin/orders">Sve narudžbe</a>
+                <button type="button" class="btn" onclick="window.print()">Odštampaj / Sačuvaj slip</button>
+                <a class="btn ghost" href="/my-orders">Moje narudžbe</a>
+                <a class="btn ghost" href="/">Prodavnica</a>
             </div>
         </div>
     </div>

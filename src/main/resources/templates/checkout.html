@@ -11,22 +11,41 @@
 <body>
 <header class="topbar"><div class="wrap">
     <a class="logo" href="/"><i></i>BHPay</a>
-    <nav class="nav"><a href="/">Prodavnica</a><a href="/admin/orders">Trgovac</a></nav>
+    <nav class="nav">
+        <a href="/">Prodavnica</a>
+        <a href="/cart">Korpa</a>
+        <a href="/my-orders">Moje narudžbe</a>
+    </nav>
 </div></header>
 
 <main class="wrap page">
     <h1>Završetak narudžbe</h1>
-    <p class="lead">Provjerite narudžbu i unesite podatke za potvrdu.</p>
+    <p class="lead">Provjerite stavke narudžbe i potvrdite prelazak na kartično plaćanje.</p>
 
     <div class="checkout">
         <section class="panel summary" th:attr="data-cat=${product.category}">
-            <div class="tile-top"><span th:text="${product.category}">Kategorija</span></div>
+            <div class="tile-top">
+                <span th:text="${!cart.items.isEmpty()} ? 'Pregled korpe' : product.category">Pregled narudžbe</span>
+            </div>
             <div class="inner">
-                <h2 th:text="${product.name}">Proizvod</h2>
-                <div class="line"><span>Prodaje</span><span th:text="${product.merchant.name}">Trgovac</span></div>
-                <div class="line"><span>Grad</span><span th:text="${product.merchant.city}">Grad</span></div>
-                <div class="line"><span>Količina u korpi</span><span th:text="${cart.totalCount}">1</span></div>
-                <div class="line"><span>Za platiti</span><span class="total"><span th:text="${checkoutAmount}">0.00</span> KM</span></div>
+                <div th:if="${!cart.items.isEmpty()}">
+                    <h2>Stavke za plaćanje</h2>
+                    <div class="line" th:each="item : ${cart.items}">
+                        <span><strong th:text="${item.product.name}">Proizvod</strong> &times; <span th:text="${item.quantity}">1</span></span>
+                        <span><span th:text="${item.subtotal}">0.00</span> KM</span>
+                    </div>
+                </div>
+
+                <div th:if="${cart.items.isEmpty()}">
+                    <h2 th:text="${product.name}">Proizvod</h2>
+                    <div class="line"><span>Prodaje</span><span th:text="${product.merchant.name}">Trgovac</span></div>
+                    <div class="line"><span>Grad</span><span th:text="${product.merchant.city}">Grad</span></div>
+                </div>
+
+                <div class="line" style="margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--line);">
+                    <span>Ukupno za platiti</span>
+                    <span class="total"><span th:text="${checkoutAmount}">0.00</span> KM</span>
+                </div>
             </div>
         </section>
 
@@ -34,14 +53,14 @@
             <form action="/process-payment" method="POST">
                 <input type="hidden" name="productId" th:value="${product.id}" />
 
-                <label for="customerName">Ime i prezime</label>
+                <label for="customerName">Ime i prezime kupca</label>
                 <input id="customerName" type="text" name="customerName" th:value="${defaultName}" required placeholder="npr. Amina Memić" />
 
-                <label for="customerEmail">Email</label>
+                <label for="customerEmail">Email za potvrdu</label>
                 <input id="customerEmail" type="email" name="customerEmail" th:value="${defaultEmail}" required placeholder="amina@unze.ba" />
 
-                <button type="submit" class="btn block">Plati karticom</button>
-                <p class="note">Ovo je simulacija plaćanja. Prava kartica se ne naplaćuje.</p>
+                <button type="submit" class="btn block">Nastavi na kartično plaćanje</button>
+                <p class="note">Podaci su automatski preuzeti sa vašeg prijavljenog korisničkog računa.</p>
             </form>
         </section>
     </div>
