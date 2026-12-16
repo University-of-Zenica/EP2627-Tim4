@@ -55,9 +55,10 @@ public class CheckoutController {
     }
 
     @GetMapping("/")
-    public String home(HttpSession session, Model model) {
+    public String home(@RequestParam(required = false) String q, HttpSession session, Model model) {
         User loggedUser = getLoggedUser(session);
-        model.addAttribute("products", productService.getAllProducts());
+        model.addAttribute("products", productService.searchProducts(q));
+        model.addAttribute("searchQuery", q != null ? q : "");
         model.addAttribute("loggedUser", loggedUser);
         if (loggedUser != null) {
             model.addAttribute("cartCount", getOrCreateCart(session, loggedUser).getTotalCount());

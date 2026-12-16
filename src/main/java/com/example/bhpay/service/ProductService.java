@@ -76,4 +76,11 @@ public class ProductService {
     public Product getProductById(Long id) {
         return productRepository.findById(id).orElse(null);
     }
+
+    public List<Product> searchProducts(String query) {
+        if (query == null || query.isBlank()) {
+            return productRepository.findAll();
+        }
+        return productRepository.findByNameContainingIgnoreCase(query.trim());
+    }
 }

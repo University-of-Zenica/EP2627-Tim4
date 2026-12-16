@@ -43,6 +43,7 @@
         <a th:if="${loggedUser != null and loggedUser.role == 'KUPAC'}" href="/my-orders">Moje narudžbe</a>
         <a th:if="${loggedUser != null and loggedUser.role == 'TRGOVAC'}"
            href="/merchant/dashboard">Trgovac</a>
+        <a th:if="${loggedUser != null}" href="/profile">Profil</a>
         <a th:if="${loggedUser != null}" href="/logout">Odjava</a>
         <a th:if="${loggedUser == null}" href="/login">Prijava</a>
     </nav>
@@ -66,6 +67,18 @@
 <main class="wrap shop" id="ponuda">
     <div class="shop-head">
         <h2>Ponuda trgovaca</h2>
+        <form th:action="@{/#ponuda}" method="get" style="display:flex; gap:8px; margin:12px 0; max-width:460px;">
+            <input type="text"
+                   name="q"
+                   th:value="${searchQuery}"
+                   placeholder="Pretraži proizvode po nazivu..."
+                   style="flex:1; padding:10px 14px; border:1px solid #d5dbe5; border-radius:10px; font-family:inherit;">
+            <button class="btn" type="submit">Pretraži</button>
+            <a th:if="${searchQuery != null and !searchQuery.isEmpty()}"
+               href="/#ponuda"
+               class="chip"
+               style="display:inline-flex; align-items:center; text-decoration:none;">Poništi</a>
+        </form>
         <div class="chips" role="group" aria-label="Kategorije">
             <button class="chip" type="button" data-filter="all" aria-pressed="true">Sve</button>
             <button class="chip" type="button" data-filter="Kafa" aria-pressed="false">Kafa</button>
@@ -99,6 +112,11 @@
                 </div>
             </div>
         </article>
+    </div>
+
+    <div th:if="${#lists.isEmpty(products)}" style="padding: 32px 0; text-align: center; color: #5b6472;">
+        <p>Nema proizvoda koji odgovaraju pretrazi "<strong th:text="${searchQuery}"></strong>".</p>
+        <a href="/#ponuda" class="btn" style="margin-top: 10px; display: inline-block;">Prikaži sve proizvode</a>
     </div>
 </main>
 

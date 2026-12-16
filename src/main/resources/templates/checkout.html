@@ -15,6 +15,7 @@
         <a href="/">Prodavnica</a>
         <a href="/cart">Korpa</a>
         <a href="/my-orders">Moje narudžbe</a>
+        <a href="/profile">Profil</a>
     </nav>
 </div></header>
 
@@ -30,8 +31,13 @@
             <div class="inner">
                 <div th:if="${!cart.items.isEmpty()}">
                     <h2>Stavke za plaćanje</h2>
-                    <div class="line" th:each="item : ${cart.items}">
-                        <span><strong th:text="${item.product.name}">Proizvod</strong> &times; <span th:text="${item.quantity}">1</span></span>
+                    <div class="line" th:each="item : ${cart.items}" style="align-items: flex-start;">
+                        <div>
+                            <div><strong th:text="${item.product.name}">Proizvod</strong> &times; <span th:text="${item.quantity}">1</span></div>
+                            <small style="color: var(--muted);" th:if="${item.product.merchant != null}">
+                                Trgovac: <span th:text="${item.product.merchant.name}">Trgovac</span><span th:if="${item.product.merchant.city != null}" th:text="', ' + ${item.product.merchant.city}"></span>
+                            </small>
+                        </div>
                         <span><span th:text="${item.subtotal}">0.00</span> KM</span>
                     </div>
                 </div>

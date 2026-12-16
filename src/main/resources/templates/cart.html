@@ -11,6 +11,7 @@
     <nav class="nav">
         <a href="/">Prodavnica</a>
         <a href="/cart" aria-current="page">Korpa (<span th:text="${cart.totalCount}">0</span>)</a>
+        <a href="/profile">Profil</a>
         <a href="/logout">Odjava</a>
     </nav>
 </div></header>
@@ -28,6 +29,7 @@
             <thead>
             <tr>
                 <th>Proizvod</th>
+                <th>Trgovac</th>
                 <th>Cijena</th>
                 <th>Količina</th>
                 <th>Ukupno</th>
@@ -37,6 +39,13 @@
             <tbody>
             <tr th:each="item : ${cart.items}">
                 <td th:text="${item.product.name}">Naziv</td>
+                <td>
+                    <span th:if="${item.product.merchant != null}"
+                          th:text="${item.product.merchant.name} + (${item.product.merchant.city != null ? ', ' + item.product.merchant.city : ''})">
+                        Trgovac
+                    </span>
+                    <span th:if="${item.product.merchant == null}">Nije naveden</span>
+                </td>
                 <td><span th:text="${item.product.price}">0.00</span> KM</td>
                 <td>
                     <form action="/cart/update" method="post" style="display:inline;">
