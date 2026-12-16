@@ -46,7 +46,7 @@ U stvarnom okruženju integracija bankovnih payment gateway servisa u BiH zahtij
 * **Alati:** Maven, Git i GitHub.
 
 **Lokalno pokretanje:**
-1. Klonirati repozitorij: `git clone <URL_REPOZITORIJA>` i ući u folder projekta (`cd BHPay`).
+1. Klonirati repozitorij: `git clone https://github.com/University-of-Zenica/EP2627-Tim4.git` i ući u folder projekta (`cd BHPay`).
 2. Pokrenuti aplikaciju putem terminala komandom `./mvnw spring-boot:run` ili direktno iz **IntelliJ IDEA** okruženja.
 3. Otvoriti aplikaciju u web pregledniku na adresi `http://localhost:8080`.
 
