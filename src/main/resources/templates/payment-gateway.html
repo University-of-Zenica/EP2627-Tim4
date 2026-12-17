@@ -141,11 +141,29 @@
             </form>
 
             <div class="test-box">
-                <strong>Testne kartice (simulacija banke):</strong><br>
-                - Odobreno (Visa): <code>4532 0151 1283 0366</code><br>
-                - Odobreno (Mastercard): <code>5425 2334 3010 9903</code><br>
-                - Odbijeno (nema sredstava): <code>4532 0151 1283 0002</code><br>
-                - Odbijeno (blokirana kartica): <code>4532 0151 1283 9997</code>
+                <strong>Testne kartice (kliknite za automatski unos):</strong>
+                <div style="display: grid; gap: 8px; margin-top: 8px;">
+                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
+                            onclick="fillTestCard('4532 0151 1283 0366')">
+                        <span>Odobreno (Visa)</span>
+                        <code>4532 0151 1283 0366</code>
+                    </button>
+                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
+                            onclick="fillTestCard('5425 2334 3010 9903')">
+                        <span>Odobreno (Mastercard)</span>
+                        <code>5425 2334 3010 9903</code>
+                    </button>
+                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
+                            onclick="fillTestCard('4532 0151 1283 0002')">
+                        <span>Odbijeno (nema sredstava)</span>
+                        <code>4532 0151 1283 0002</code>
+                    </button>
+                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
+                            onclick="fillTestCard('4532 0151 1281 9997')">
+                        <span>Odbijeno (blokirana kartica)</span>
+                        <code>4532 0151 1281 9997</code>
+                    </button>
+                </div>
             </div>
         </section>
     </div>
@@ -155,17 +173,28 @@
     const numInput = document.getElementById('cardNumber');
     const nameInput = document.getElementById('cardHolderName');
     const expInput = document.getElementById('expiryDate');
+    const cvvInput = document.getElementById('cvv');
     const previewNum = document.getElementById('previewNum');
     const previewName = document.getElementById('previewName');
     const previewBrand = document.getElementById('previewBrand');
 
-    numInput.addEventListener('input', function (e) {
-        let v = e.target.value.replace(/\D/g, '').substring(0, 16);
-        e.target.value = v.replace(/(.{4})/g, '$1 ').trim();
-        previewNum.textContent = e.target.value || '•••• •••• •••• ••••';
+    function updateCardPreview(rawVal) {
+        let v = rawVal.replace(/\D/g, '').substring(0, 16);
+        numInput.value = v.replace(/(.{4})/g, '$1 ').trim();
+        previewNum.textContent = numInput.value || '•••• •••• •••• ••••';
         if (v.startsWith('4')) previewBrand.textContent = 'VISA';
         else if (/^5[1-5]/.test(v) || /^2[2-7]/.test(v)) previewBrand.textContent = 'MASTERCARD';
         else previewBrand.textContent = 'BHPay';
+    }
+
+    function fillTestCard(cardNumber) {
+        updateCardPreview(cardNumber);
+        if (!expInput.value) expInput.value = '12/29';
+        if (!cvvInput.value) cvvInput.value = '123';
+    }
+
+    numInput.addEventListener('input', function (e) {
+        updateCardPreview(e.target.value);
     });
 
     nameInput.addEventListener('input', function (e) {
