@@ -4,6 +4,8 @@ import com.example.bhpay.model.Order;
 import com.example.bhpay.model.PaymentTransaction;
 import com.example.bhpay.model.TransactionStatus;
 import com.example.bhpay.model.User;
+import com.example.bhpay.repository.OrderRepository;
+import com.example.bhpay.repository.PaymentTransactionRepository;
 import com.example.bhpay.service.OrderService;
 import com.example.bhpay.service.PaymentGatewayService;
 import jakarta.servlet.http.HttpSession;
@@ -12,19 +14,31 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Controller
 @RequestMapping("/gateway")
 public class PaymentGatewayController {
 
+    private static final BigDecimal EUR_EXCHANGE_RATE = new BigDecimal("1.95583");
+
     private final PaymentGatewayService gatewayService;
     private final OrderService orderService;
+    private final OrderRepository orderRepository;
+    private final PaymentTransactionRepository transactionRepository;
 
-    public PaymentGatewayController(PaymentGatewayService gatewayService, OrderService orderService) {
+    public PaymentGatewayController(PaymentGatewayService gatewayService,
+                                    OrderService orderService,
+                                    OrderRepository orderRepository,
+                                    PaymentTransactionRepository transactionRepository) {
         this.gatewayService = gatewayService;
         this.orderService = orderService;
+        this.orderRepository = orderRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     private User getLoggedUser(HttpSession session) {
@@ -41,6 +55,23 @@ public class PaymentGatewayController {
         return order.getCustomer().getId().equals(user.getId());
     }
 
+    @SuppressWarnings("unchecked")
+    private void syncBatchOrdersStatus(HttpSession session, Order primaryOrder, String targetStatus) {
+        List<Long> batchIds = (List<Long>) session.getAttribute("checkoutBatchOrderIds");
+        if (batchIds == null || batchIds.isEmpty()) {
+            return;
+        }
+        for (Long id : batchIds) {
+            if (!id.equals(primaryOrder.getId())) {
+                Order sibling = orderService.getOrderById(id);
+                if (sibling != null) {
+                    sibling.setStatus(targetStatus);
+                    orderRepository.save(sibling);
+                }
+            }
+        }
+    }
+
     @GetMapping("/pay/{orderId}")
     public String showPaymentForm(@PathVariable Long orderId, HttpSession session, Model model) {
         User loggedUser = getLoggedUser(session);
@@ -54,12 +85,22 @@ public class PaymentGatewayController {
         }
 
         PaymentTransaction tx = gatewayService.initiateTransaction(orderId);
+
+        BigDecimal batchTotal = (BigDecimal) session.getAttribute("checkoutBatchTotalAmount");
+        if (batchTotal != null && batchTotal.compareTo(tx.getAmountBam()) > 0 && tx.getStatus() == TransactionStatus.PENDING) {
+            tx.setAmountBam(batchTotal);
+            tx.setAmountEur(batchTotal.divide(EUR_EXCHANGE_RATE, 2, RoundingMode.HALF_UP));
+            tx = transactionRepository.save(tx);
+        }
+
         if (tx.getStatus() == TransactionStatus.APPROVED) {
             return "redirect:/payment-success/" + orderId;
         }
         model.addAttribute("tx", tx);
         model.addAttribute("order", tx.getOrder());
         model.addAttribute("loggedUser", loggedUser);
+        model.addAttribute("batchItems", session.getAttribute("checkoutItemsSnapshot"));
+        model.addAttribute("merchantLabel", session.getAttribute("checkoutMerchantLabel"));
         return "payment-gateway";
     }
 
@@ -90,9 +131,11 @@ public class PaymentGatewayController {
             }
 
             if (tx.getStatus() == TransactionStatus.DECLINED) {
+                syncBatchOrdersStatus(session, tx.getOrder(), "OTKAZANO");
                 return "redirect:/gateway/declined/" + tx.getTransactionReference();
             }
 
+            syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO");
             return "redirect:/payment-success/" + tx.getOrder().getId();
 
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -145,8 +188,10 @@ public class PaymentGatewayController {
         try {
             PaymentTransaction tx = gatewayService.verifyThreeDSecure(txRef, otpCode);
             if (tx.getStatus() == TransactionStatus.DECLINED) {
+                syncBatchOrdersStatus(session, tx.getOrder(), "OTKAZANO");
                 return "redirect:/gateway/declined/" + tx.getTransactionReference();
             }
+            syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO");
             return "redirect:/payment-success/" + tx.getOrder().getId();
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());

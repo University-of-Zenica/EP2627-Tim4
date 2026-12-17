@@ -54,8 +54,14 @@
                     <dt>Datum i vrijeme</dt>
                     <dd th:text="${#temporals.format(tx.completedAt, 'dd.MM.yyyy. HH:mm')}">12.12.2026. 23:55</dd>
                 </div>
-                <div class="r"><dt>Stavke narudžbe</dt><dd th:text="${order.productName}">Proizvod</dd></div>
-                <div class="r"><dt>Trgovac</dt><dd th:text="${order.merchant.name}">Trgovac</dd></div>
+                <div class="r">
+                    <dt>Sadržaj narudžbe</dt>
+                    <dd th:if="${batchItems != null and !batchItems.isEmpty()}">
+                        <div th:each="entry : ${batchItems}" th:text="${entry}">Stavka</div>
+                    </dd>
+                    <dd th:if="${batchItems == null or batchItems.isEmpty()}" th:text="${order.productName}">Proizvod</dd>
+                </div>
+                <div class="r"><dt>Trgovci</dt><dd th:text="${merchantLabel != null ? merchantLabel : order.merchant.name}">Trgovac</dd></div>
                 <div class="r" th:if="${tx != null and tx.cardDetails != null}">
                     <dt>Kartica</dt>
                     <dd><span th:text="${tx.cardDetails.cardBrand}">VISA</span> (<span th:text="${tx.cardDetails.maskedCardNumber}">****</span>)</dd>
@@ -66,7 +72,7 @@
                 </div>
                 <div class="r">
                     <dt>Iznos</dt>
-                    <dd><span th:text="${order.amount}">0.00</span> KM <span th:if="${tx != null}">(<span th:text="${tx.amountEur}">0.00</span> EUR)</span></dd>
+                    <dd><span th:text="${tx != null ? tx.amountBam : order.amount}">0.00</span> KM <span th:if="${tx != null}">(<span th:text="${tx.amountEur}">0.00</span> EUR)</span></dd>
                 </div>
                 <div class="r"><dt>Status</dt><dd><span class="pill" th:text="${order.status}">PLACENO</span></dd></div>
             </dl>
