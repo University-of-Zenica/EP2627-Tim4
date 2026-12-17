@@ -7,7 +7,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     <style th:replace="~{fragments/style :: css}"></style>
     <style>
-        /* Prilagodba kartice i password polja za formu plaćanja */
         .pay-card.flat {
             transform: none;
             animation: none;
@@ -64,7 +63,11 @@
 <body>
 <header class="topbar"><div class="wrap">
     <a class="logo" href="/"><i></i>BHPay</a>
-    <nav class="nav"><a href="/">Prodavnica</a><a href="/admin/orders"></a></nav>
+    <nav class="nav">
+        <a href="/">Prodavnica</a>
+        <a href="/cart">Korpa</a>
+        <a href="/my-orders">Moje narudžbe</a>
+    </nav>
 </div></header>
 
 <main class="wrap page">
@@ -73,14 +76,31 @@
 
     <div class="checkout">
         <section class="panel summary" th:attr="data-cat=${order.product.category}">
-            <div class="tile-top"><span th:text="${order.product.category}">Kategorija</span></div>
+            <div class="tile-top"><span>Pregled računa</span></div>
             <div class="inner">
-                <h2 th:text="${order.productName}">Proizvod</h2>
-                <div class="line"><span>Trgovac</span><span th:text="${order.merchant.name}">Trgovac</span></div>
+                <div th:if="${batchItems != null and !batchItems.isEmpty()}">
+                    <h2>Sadržaj narudžbe</h2>
+                    <div class="line" th:each="entry : ${batchItems}" style="align-items: flex-start;">
+                        <span th:text="${#strings.substringBefore(entry, ' — ')}">Proizvod (Trgovac)</span>
+                        <strong th:text="${#strings.substringAfter(entry, ' — ')}">0.00 KM</strong>
+                    </div>
+                </div>
+                <div th:if="${batchItems == null or batchItems.isEmpty()}">
+                    <h2>Sadržaj narudžbe</h2>
+                    <div class="line">
+                        <span th:text="${order.productName}">Proizvod</span>
+                        <strong th:text="${tx.amountBam} + ' KM'">0.00 KM</strong>
+                    </div>
+                </div>
+
+                <div class="line"><span>Trgovci</span><span th:text="${merchantLabel != null ? merchantLabel : order.merchant.name}">Trgovac</span></div>
                 <div class="line"><span>Kupac</span><span th:text="${order.customerName}">Kupac</span></div>
                 <div class="line"><span>Referenca</span><span th:text="${tx.transactionReference}">BHP-0000</span></div>
                 <div class="line"><span>Iznos (EUR)</span><span><span th:text="${tx.amountEur}">0.00</span> EUR</span></div>
-                <div class="line"><span>Za platiti</span><span class="total"><span th:text="${tx.amountBam}">0.00</span> KM</span></div>
+                <div class="line" style="margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--line);">
+                    <span>Za platiti</span>
+                    <span class="total"><span th:text="${tx.amountBam}">0.00</span> KM</span>
+                </div>
             </div>
         </section>
 
@@ -122,10 +142,10 @@
 
             <div class="test-box">
                 <strong>Testne kartice (simulacija banke):</strong><br>
-                • Odobreno (Visa): <code>4532 0151 1283 0366</code><br>
-                • Odobreno (Mastercard): <code>5425 2334 3010 9903</code><br>
-                • Odbijeno (nema sredstava): <code>4532 0151 1283 0002</code><br>
-                • Odbijeno (blokirana kartica): <code>4532 0151 1283 9997</code>
+                - Odobreno (Visa): <code>4532 0151 1283 0366</code><br>
+                - Odobreno (Mastercard): <code>5425 2334 3010 9903</code><br>
+                - Odbijeno (nema sredstava): <code>4532 0151 1283 0002</code><br>
+                - Odbijeno (blokirana kartica): <code>4532 0151 1283 9997</code>
             </div>
         </section>
     </div>

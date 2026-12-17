@@ -13,10 +13,15 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import java.math.BigDecimal;
 
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Controller
 public class CheckoutController {
@@ -169,25 +174,70 @@ public class CheckoutController {
         }
 
         ShoppingCart cart = getOrCreateCart(session, loggedUser);
-        Order savedOrder = orderService.createOrder(productId, customerName, customerEmail);
 
-        if (!cart.getItems().isEmpty()) {
-            savedOrder.setAmount(cart.getTotalAmount());
-            String allItemsSummary = cart.getItems().stream()
-                    .map(item -> item.getProduct().getName() + " (x" + item.getQuantity() + ")")
-                    .reduce((a, b) -> a + ", " + b)
-                    .orElse(savedOrder.getProductName());
-            savedOrder.setProductName(allItemsSummary);
+        if (cart.getItems().isEmpty()) {
+            Order singleOrder = orderService.createOrder(productId, customerName, customerEmail);
+            singleOrder.setCustomer(loggedUser);
+            orderRepository.save(singleOrder);
+            session.setAttribute("checkoutBatchOrderIds", List.of(singleOrder.getId()));
+            session.setAttribute("checkoutItemsSnapshot", List.of(
+                    singleOrder.getProductName() + " (" + singleOrder.getMerchant().getName() + ") — " + singleOrder.getAmount() + " KM"
+            ));
+            session.setAttribute("checkoutMerchantLabel", singleOrder.getMerchant().getName());
+            return "redirect:/gateway/pay/" + singleOrder.getId();
         }
 
-        savedOrder.setCustomer(loggedUser);
-        orderRepository.save(savedOrder);
+        // Grupisanje stavki iz korpe po trgovcu (svaki trgovac dobija svoju narudžbu i svoju zaradu)
+        Map<Long, List<ShoppingCart.CartItem>> itemsByMerchant = new LinkedHashMap<>();
+        for (ShoppingCart.CartItem item : cart.getItems()) {
+            Long merchantId = item.getProduct().getMerchant().getId();
+            itemsByMerchant.computeIfAbsent(merchantId, k -> new ArrayList<>()).add(item);
+        }
+
+        List<Order> createdOrders = new ArrayList<>();
+        List<String> itemsSnapshot = new ArrayList<>();
+
+        for (ShoppingCart.CartItem item : cart.getItems()) {
+            itemsSnapshot.add(
+                    item.getProduct().getName() + " x" + item.getQuantity()
+                            + " (" + item.getProduct().getMerchant().getName() + ") — " + item.getSubtotal() + " KM"
+            );
+        }
+
+        for (List<ShoppingCart.CartItem> merchantItems : itemsByMerchant.values()) {
+            ShoppingCart.CartItem firstItem = merchantItems.get(0);
+            Order merchantOrder = orderService.createOrder(firstItem.getProduct().getId(), customerName, customerEmail);
+
+            BigDecimal merchantSubtotal = merchantItems.stream()
+                    .map(ShoppingCart.CartItem::getSubtotal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            String merchantItemsSummary = merchantItems.stream()
+                    .map(i -> i.getProduct().getName() + " (x" + i.getQuantity() + ")")
+                    .collect(Collectors.joining(", "));
+
+            merchantOrder.setAmount(merchantSubtotal);
+            merchantOrder.setProductName(merchantItemsSummary);
+            merchantOrder.setCustomer(loggedUser);
+            createdOrders.add(orderRepository.save(merchantOrder));
+        }
+
+        Order primaryOrder = createdOrders.get(0);
+        List<Long> batchOrderIds = createdOrders.stream().map(Order::getId).toList();
+        String merchantLabel = createdOrders.stream()
+                .map(o -> o.getMerchant().getName())
+                .distinct()
+                .collect(Collectors.joining(", "));
+
+        session.setAttribute("checkoutBatchOrderIds", batchOrderIds);
+        session.setAttribute("checkoutBatchTotalAmount", cart.getTotalAmount());
+        session.setAttribute("checkoutItemsSnapshot", itemsSnapshot);
+        session.setAttribute("checkoutMerchantLabel", merchantLabel);
 
         cart.clear();
 
-        return "redirect:/gateway/pay/" + savedOrder.getId();
+        return "redirect:/gateway/pay/" + primaryOrder.getId();
     }
-
 
     @GetMapping("/payment-success/{id}")
     public String paymentSuccess(@PathVariable Long id, HttpSession session, Model model) {
@@ -207,6 +257,8 @@ public class CheckoutController {
         model.addAttribute("order", order);
         model.addAttribute("tx", tx);
         model.addAttribute("loggedUser", loggedUser);
+        model.addAttribute("batchItems", session.getAttribute("checkoutItemsSnapshot"));
+        model.addAttribute("merchantLabel", session.getAttribute("checkoutMerchantLabel"));
         return "success";
     }
 
