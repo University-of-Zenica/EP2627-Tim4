@@ -1,0 +1,47 @@
+name: BHPay CI
+
+on:
+  push:
+    branches: [ main, "feature/**" ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-build:
+    name: Unit tests & Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 27
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+
+      - name: Run unit tests and build (Linux)
+        if: runner.os == 'Linux'
+        run: chmod +x mvnw && ./mvnw --batch-mode verify
+
+      - name: Run unit tests and build (Windows)
+        if: runner.os == 'Windows'
+        run: .\mvnw.cmd --batch-mode verify
+
+      - name: Upload release JAR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bhpay-${{ github.sha }}
+          path: target/BHPay-*.jar
+          if-no-files-found: error
+          retention-days: 30
