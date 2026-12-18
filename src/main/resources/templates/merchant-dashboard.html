@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style th:replace="~{fragments/style :: css}"></style>
+    <style>
+        .pill.err { background: #FEE2E2; color: #991B1B; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    </style>
     <title>Pregled trgovca - BHPay</title>
 </head>
 <body>
@@ -103,6 +107,13 @@
 
         <h2 style="margin-top:32px">Moje narudžbe</h2>
 
+        <div class="filter-bar" role="group" aria-label="Filter narudžbi po statusu">
+            <a class="chip" th:href="@{/merchant/dashboard}" th:attr="aria-pressed=${selectedStatus == 'SVE'}">Sve</a>
+            <a class="chip" th:href="@{/merchant/dashboard(status='PLACENO')}" th:attr="aria-pressed=${selectedStatus == 'PLACENO'}">Plaćeno</a>
+            <a class="chip" th:href="@{/merchant/dashboard(status='NA_CEKANJU')}" th:attr="aria-pressed=${selectedStatus == 'NA_CEKANJU'}">Na čekanju</a>
+            <a class="chip" th:href="@{/merchant/dashboard(status='OTKAZANO')}" th:attr="aria-pressed=${selectedStatus == 'OTKAZANO'}">Otkazano</a>
+        </div>
+
         <div class="panel table-wrap">
             <table>
                 <thead>
@@ -122,10 +133,14 @@
                     <td th:text="${ord.customerEmail}">Email</td>
                     <td th:text="${ord.productName}">Proizvod</td>
                     <td th:text="${ord.amount}">0.00</td>
-                    <td th:text="${ord.status}">STATUS</td>
+                    <td>
+                        <span class="pill"
+                              th:classappend="${ord.status == 'PLACENO'} ? '' : (${ord.status == 'OTKAZANO'} ? 'err' : 'wait')"
+                              th:text="${ord.status}">STATUS</span>
+                    </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(orders)}">
-                    <td colspan="6">Još nemate narudžbi.</td>
+                    <td colspan="6">Nema narudžbi za odabrani filter.</td>
                 </tr>
                 </tbody>
             </table>
