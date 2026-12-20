@@ -44,9 +44,10 @@ public class MerchantController {
                 .orElse(null);
     }
 
-    // Dashboard trgovca
     @GetMapping("/merchant/dashboard")
-    public String dashboard(HttpSession session, Model model) {
+    public String dashboard(@RequestParam(required = false) String status,
+                            HttpSession session,
+                            Model model) {
 
         Merchant merchant = getCurrentMerchant(session);
 
@@ -54,31 +55,40 @@ public class MerchantController {
             return "redirect:/login";
         }
 
-        List<Order> orders =
+        List<Order> allMerchantOrders =
                 orderRepository.findByMerchantIdOrderByIdDesc(merchant.getId());
+
+        String normalizedStatus = (status == null || status.isBlank())
+                ? "SVE"
+                : status.trim().toUpperCase();
+
+        List<Order> orders;
+        switch (normalizedStatus) {
+            case "PLACENO", "NA_CEKANJU", "OTKAZANO" ->
+                    orders = orderRepository.findByMerchantIdAndStatusOrderByIdDesc(
+                            merchant.getId(), normalizedStatus);
+            default -> {
+                normalizedStatus = "SVE";
+                orders = allMerchantOrders;
+            }
+        }
 
         BigDecimal revenue = BigDecimal.ZERO;
         BigDecimal commission = BigDecimal.ZERO;
         BigDecimal payout = BigDecimal.ZERO;
 
-        // U finansijski pregled ulaze samo plaćene narudžbe
-        for (Order order : orders) {
+        for (Order order : allMerchantOrders) {
             if ("PLACENO".equalsIgnoreCase(order.getStatus())) {
-
                 BigDecimal amount = order.getAmount();
-
                 revenue = revenue.add(amount);
-                commission = commission.add(
-                        merchant.calculateCommission(amount)
-                );
-                payout = payout.add(
-                        merchant.calculateNetAmount(amount)
-                );
+                commission = commission.add(merchant.calculateCommission(amount));
+                payout = payout.add(merchant.calculateNetAmount(amount));
             }
         }
 
         model.addAttribute("merchant", merchant);
         model.addAttribute("orders", orders);
+        model.addAttribute("selectedStatus", normalizedStatus);
         model.addAttribute("products",
                 productService.getProductsByMerchant(merchant.getId()));
 
@@ -89,7 +99,6 @@ public class MerchantController {
         return "merchant-dashboard";
     }
 
-    // Forma za dodavanje proizvoda
     @GetMapping("/merchant/products/new")
     public String newProductForm(HttpSession session, Model model) {
 
@@ -104,7 +113,6 @@ public class MerchantController {
         return "merchant-product-form";
     }
 
-    // Čuvanje novog proizvoda
     @PostMapping("/merchant/products")
     public String addProduct(
             @RequestParam String name,
