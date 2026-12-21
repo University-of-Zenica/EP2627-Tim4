@@ -1,10 +1,13 @@
 package com.example.bhpay.controller;
 
+import com.example.bhpay.config.RoleGuard;
+import com.example.bhpay.model.Address;
 import com.example.bhpay.model.Order;
 import com.example.bhpay.model.PaymentTransaction;
 import com.example.bhpay.model.Product;
 import com.example.bhpay.model.ShoppingCart;
 import com.example.bhpay.model.User;
+import com.example.bhpay.repository.AddressRepository;
 import com.example.bhpay.repository.OrderRepository;
 import com.example.bhpay.repository.PaymentTransactionRepository;
 import com.example.bhpay.service.OrderService;
@@ -30,19 +33,22 @@ public class CheckoutController {
     private final ProductService productService;
     private final PaymentTransactionRepository transactionRepository;
     private final OrderRepository orderRepository;
+    private final AddressRepository addressRepository;
 
     public CheckoutController(OrderService orderService,
                               ProductService productService,
                               PaymentTransactionRepository transactionRepository,
-                              OrderRepository orderRepository) {
+                              OrderRepository orderRepository,
+                              AddressRepository addressRepository) {
         this.orderService = orderService;
         this.productService = productService;
         this.transactionRepository = transactionRepository;
         this.orderRepository = orderRepository;
+        this.addressRepository = addressRepository;
     }
 
     private User getLoggedUser(HttpSession session) {
-        return (User) session.getAttribute("loggedUser");
+        return RoleGuard.getLoggedUser(session);
     }
 
     private String redirectToLoginWithMessage(String msg) {
@@ -61,6 +67,11 @@ public class CheckoutController {
 
     @GetMapping("/")
     public String home(@RequestParam(required = false) String q, HttpSession session, Model model) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         model.addAttribute("products", productService.searchProducts(q));
         model.addAttribute("searchQuery", q != null ? q : "");
@@ -75,6 +86,11 @@ public class CheckoutController {
 
     @PostMapping("/cart/add")
     public String addToCart(@RequestParam Long productId, HttpSession session) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
@@ -92,6 +108,11 @@ public class CheckoutController {
     public String updateCartQuantity(@RequestParam Long productId,
                                      @RequestParam int quantity,
                                      HttpSession session) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
@@ -104,6 +125,11 @@ public class CheckoutController {
 
     @PostMapping("/cart/remove")
     public String removeFromCart(@RequestParam Long productId, HttpSession session) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
@@ -116,6 +142,11 @@ public class CheckoutController {
 
     @GetMapping("/cart")
     public String viewCart(HttpSession session, Model model) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
@@ -131,6 +162,11 @@ public class CheckoutController {
     public String checkoutPage(@RequestParam(required = false) Long productId,
                                HttpSession session,
                                Model model) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
@@ -154,12 +190,21 @@ public class CheckoutController {
                 ? cart.getTotalAmount()
                 : product.getPrice();
 
+        List<Address> addresses = addressRepository.findByUserId(loggedUser.getId());
+        Address defaultAddress = addresses.stream()
+                .filter(Address::isDefaultAddress)
+                .findFirst()
+                .orElse(addresses.isEmpty() ? null : addresses.get(0));
+
         model.addAttribute("product", product);
         model.addAttribute("checkoutAmount", checkoutAmount);
         model.addAttribute("cart", cart);
         model.addAttribute("loggedUser", loggedUser);
         model.addAttribute("defaultName", loggedUser.getFullName() != null ? loggedUser.getFullName() : "");
         model.addAttribute("defaultEmail", loggedUser.getEmail() != null ? loggedUser.getEmail() : "");
+        model.addAttribute("defaultPhone", loggedUser.getPhone() != null ? loggedUser.getPhone() : "");
+        model.addAttribute("addresses", addresses);
+        model.addAttribute("defaultAddress", defaultAddress);
         return "checkout";
     }
 
@@ -167,11 +212,50 @@ public class CheckoutController {
     public String processPayment(@RequestParam Long productId,
                                  @RequestParam String customerName,
                                  @RequestParam String customerEmail,
+                                 @RequestParam(required = false) String customerPhone,
+                                 @RequestParam(required = false) Long selectedAddressId,
+                                 @RequestParam(required = false) String addressLabel,
+                                 @RequestParam(required = false) String shippingStreet,
+                                 @RequestParam(required = false) String shippingCity,
+                                 @RequestParam(required = false) String shippingPostalCode,
+                                 @RequestParam(defaultValue = "false") boolean saveNewAddress,
                                  HttpSession session) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste nastavili kupovinu");
         }
+
+        String finalAddressText;
+        if (selectedAddressId != null) {
+            Address chosen = addressRepository.findByIdAndUserId(selectedAddressId, loggedUser.getId()).orElse(null);
+            finalAddressText = chosen != null ? chosen.getFormattedAddress() : "";
+        } else {
+            String street = shippingStreet != null ? shippingStreet.trim() : "";
+            String city = shippingCity != null ? shippingCity.trim() : "";
+            String postal = shippingPostalCode != null ? shippingPostalCode.trim() : "";
+            finalAddressText = (street + ", " + postal + " " + city).replaceAll("^,\\s*|\\s*,\\s*$", "");
+
+            if (saveNewAddress && !street.isEmpty() && !city.isEmpty()) {
+                List<Address> existing = addressRepository.findByUserId(loggedUser.getId());
+                Address newAddress = new Address(
+                        loggedUser,
+                        (addressLabel == null || addressLabel.trim().isEmpty()) ? "Dostava" : addressLabel.trim(),
+                        street,
+                        city,
+                        postal.isEmpty() ? "71000" : postal,
+                        existing.isEmpty()
+                );
+                addressRepository.save(newAddress);
+            }
+        }
+
+        session.setAttribute("checkoutShippingAddress", finalAddressText);
+        session.setAttribute("checkoutCustomerPhone", customerPhone != null ? customerPhone.trim() : "");
 
         ShoppingCart cart = getOrCreateCart(session, loggedUser);
 
@@ -187,7 +271,6 @@ public class CheckoutController {
             return "redirect:/gateway/pay/" + singleOrder.getId();
         }
 
-        // Grupisanje stavki iz korpe po trgovcu (svaki trgovac dobija svoju narudžbu i svoju zaradu)
         Map<Long, List<ShoppingCart.CartItem>> itemsByMerchant = new LinkedHashMap<>();
         for (ShoppingCart.CartItem item : cart.getItems()) {
             Long merchantId = item.getProduct().getMerchant().getId();
@@ -259,6 +342,7 @@ public class CheckoutController {
         model.addAttribute("loggedUser", loggedUser);
         model.addAttribute("batchItems", session.getAttribute("checkoutItemsSnapshot"));
         model.addAttribute("merchantLabel", session.getAttribute("checkoutMerchantLabel"));
+        model.addAttribute("shippingAddress", session.getAttribute("checkoutShippingAddress"));
         return "success";
     }
 
@@ -268,7 +352,7 @@ public class CheckoutController {
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se kao trgovac da biste pristupili narudžbama");
         }
-        if (!"TRGOVAC".equals(loggedUser.getRole())) {
+        if (!RoleGuard.isMerchant(loggedUser) && !RoleGuard.isAdmin(loggedUser)) {
             return "redirect:/";
         }
         model.addAttribute("orders", orderService.getAllOrders());
@@ -278,6 +362,11 @@ public class CheckoutController {
 
     @GetMapping("/my-orders")
     public String myOrders(HttpSession session, Model model) {
+        String redirect = RoleGuard.blockMerchantFromBuyerPages(session);
+        if (redirect != null) {
+            return redirect;
+        }
+
         User loggedUser = getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLoginWithMessage("Prijavite se da biste vidjeli svoje narudžbe");
