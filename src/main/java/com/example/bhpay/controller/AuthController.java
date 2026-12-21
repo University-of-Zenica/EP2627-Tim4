@@ -1,5 +1,6 @@
 package com.example.bhpay.controller;
 
+import com.example.bhpay.config.RoleGuard;
 import com.example.bhpay.model.User;
 import com.example.bhpay.repository.UserRepository;
 import com.example.bhpay.service.PasswordHelper;
@@ -42,7 +43,15 @@ public class AuthController {
             return "login";
         }
 
-        session.setAttribute("loggedUser", userOpt.get());
+        User user = userOpt.get();
+        session.setAttribute("loggedUser", user);
+
+        if (RoleGuard.isMerchant(user)) {
+            return "redirect:/merchant/dashboard"; // ako Ines koristi drugu rutu, promijeni samo ovaj URL
+        }
+        if (RoleGuard.isAdmin(user)) {
+            return "redirect:/admin/orders";
+        }
         return "redirect:/";
     }
 

@@ -21,39 +21,104 @@
     </nav>
 </div></header>
 
-<main class="wrap" style="max-width: 640px; margin: 40px auto;">
-    <div style="background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 28px; box-shadow: 0 6px 20px rgba(15,23,42,0.04);">
+<main class="wrap" style="max-width: 780px; margin: 40px auto; display: grid; gap: 24px;">
+    <section style="background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 28px; box-shadow: 0 6px 20px rgba(15,23,42,0.04);">
         <h1 style="margin-top: 0; font-size: 1.7rem;">Moj korisnički profil</h1>
-        <p style="color: #5b6472; margin-bottom: 24px;">Pregled osnovnih podataka vašeg BHPay računa.</p>
+        <p style="color: #5b6472; margin-bottom: 20px;">Pregled osnovnih podataka i kontakt telefona.</p>
 
-        <div style="display: grid; gap: 14px; border-top: 1px solid #eef1f6; padding-top: 18px;">
+        <div style="display: grid; gap: 12px;">
             <div style="display: flex; justify-content: space-between; padding: 10px 14px; background: #f8f9fb; border-radius: 10px;">
                 <span style="color: #5b6472;">ID korisnika</span>
                 <strong th:text="'#' + ${user.id}">#1</strong>
             </div>
-
             <div style="display: flex; justify-content: space-between; padding: 10px 14px; background: #f8f9fb; border-radius: 10px;">
                 <span style="color: #5b6472;">Ime i prezime</span>
                 <strong th:text="${user.fullName}">Ime Prezime</strong>
             </div>
-
             <div style="display: flex; justify-content: space-between; padding: 10px 14px; background: #f8f9fb; border-radius: 10px;">
                 <span style="color: #5b6472;">Email adresa</span>
                 <strong th:text="${user.email}">korisnik@bhpay.ba</strong>
             </div>
-
             <div style="display: flex; justify-content: space-between; padding: 10px 14px; background: #f8f9fb; border-radius: 10px;">
                 <span style="color: #5b6472;">Uloga na platformi</span>
                 <strong th:text="${user.role == 'TRGOVAC' ? 'Trgovac (TRGOVAC)' : 'Kupac (KUPAC)'}">Kupac</strong>
             </div>
         </div>
 
-        <div style="display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap;">
-            <a href="/" class="btn">Nazad u prodavnicu</a>
-            <a th:if="${user.role == 'KUPAC'}" href="/my-orders" class="chip" style="text-decoration:none; display:inline-flex; align-items:center;">Moje narudžbe</a>
-            <a th:if="${user.role == 'TRGOVAC'}" href="/merchant/dashboard" class="chip" style="text-decoration:none; display:inline-flex; align-items:center;">Panel trgovca</a>
+        <form action="/profile/phone" method="POST" style="margin-top: 18px; display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 220px;">
+                <label for="phone">Broj telefona</label>
+                <input id="phone" type="text" name="phone" th:value="${user.phone}" placeholder="npr. +387 61 000 000" />
+            </div>
+            <button type="submit" class="btn">Sačuvaj telefon</button>
+        </form>
+    </section>
+
+    <section style="background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 28px; box-shadow: 0 6px 20px rgba(15,23,42,0.04);">
+        <h2 style="margin-top: 0;">Sačuvane adrese za dostavu</h2>
+
+        <div th:if="${#lists.isEmpty(addresses)}" style="color: #5b6472; margin-bottom: 16px;">
+            Još nemate sačuvanih adresa.
         </div>
-    </div>
+
+        <div th:each="addr : ${addresses}" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #eef1f6; border-radius: 10px; margin-bottom: 10px; flex-wrap: wrap;">
+            <div>
+                <strong th:text="${addr.label}">Kuća</strong>
+                <span th:if="${addr.defaultAddress}" style="margin-left: 8px; font-size: 0.85rem; color: #0f766e;">(Podrazumijevana)</span>
+                <div style="color: #5b6472;" th:text="${addr.formattedAddress}">Ulica 1, 71000 Sarajevo</div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <form th:if="${!addr.defaultAddress}" th:action="@{/profile/addresses/{id}/default(id=${addr.id})}" method="POST">
+                    <button type="submit" class="chip">Postavi glavnu</button>
+                </form>
+                <form th:action="@{/profile/addresses/{id}/delete(id=${addr.id})}" method="POST">
+                    <button type="submit" class="chip">Obriši</button>
+                </form>
+            </div>
+        </div>
+
+        <form action="/profile/addresses" method="POST" style="display: grid; gap: 10px; margin-top: 16px;">
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px;">
+                <input type="text" name="label" placeholder="Oznaka (npr. Kuća, Posao)" required />
+                <input type="text" name="street" placeholder="Ulica i broj" required />
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px;">
+                <input type="text" name="postalCode" placeholder="Poštanski broj" required />
+                <input type="text" name="city" placeholder="Grad" required />
+            </div>
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: normal;">
+                <input type="checkbox" name="defaultAddress" value="true" />
+                Postavi kao podrazumijevanu adresu
+            </label>
+            <button type="submit" class="btn">Dodaj adresu</button>
+        </form>
+    </section>
+
+    <section style="background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 28px; box-shadow: 0 6px 20px rgba(15,23,42,0.04);">
+        <h2 style="margin-top: 0;">Sačuvane kartice (maskirano)</h2>
+        <p style="color: #5b6472; margin-top: 0;">Osjetljivi podaci kartice se ne čuvaju u čistom obliku.</p>
+        <div th:if="${#lists.isEmpty(cards)}" style="color: #5b6472;">
+            Nema sačuvanih kartica u profilu.
+        </div>
+        <div th:each="card : ${cards}" style="display: flex; justify-content: space-between; padding: 10px 14px; background: #f8f9fb; border-radius: 10px; margin-bottom: 8px;">
+            <span><strong th:text="${card.cardBrand}">VISA</strong> · <span th:text="${card.maskedCardNumber}">•••• 1234</span></span>
+            <span style="color: #5b6472;" th:text="'Važi do: ' + ${card.expiryDate}">Važi do: 12/28</span>
+        </div>
+    </section>
+
+    <section style="background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 28px; box-shadow: 0 6px 20px rgba(15,23,42,0.04);">
+        <h2 style="margin-top: 0;">Ranije narudžbe</h2>
+        <div th:if="${#lists.isEmpty(orders)}" style="color: #5b6472;">
+            Još nemate narudžbi.
+        </div>
+        <div th:each="ord : ${orders}" style="display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #eef1f6; gap: 12px; flex-wrap: wrap;">
+            <div>
+                <strong th:text="'#' + ${ord.id} + ' — ' + ${ord.productName}">Narudžba</strong>
+                <div style="color: #5b6472; font-size: 0.9rem;" th:text="${ord.amount} + ' KM'">0 KM</div>
+            </div>
+            <strong th:text="${ord.status}">NA CEKANJU</strong>
+        </div>
+    </section>
 </main>
 
 <p class="foot">Testno okruženje. Ne unosite prave podatke kartice.</p>

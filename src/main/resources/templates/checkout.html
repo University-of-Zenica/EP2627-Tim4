@@ -21,7 +21,7 @@
 
 <main class="wrap page">
     <h1>Završetak narudžbe</h1>
-    <p class="lead">Provjerite stavke narudžbe i potvrdite prelazak na kartično plaćanje.</p>
+    <p class="lead">Provjerite stavke narudžbe, adresu dostave i potvrdite prelazak na kartično plaćanje.</p>
 
     <div class="checkout">
         <section class="panel summary" th:attr="data-cat=${product.category}">
@@ -65,7 +65,40 @@
                 <label for="customerEmail">Email za potvrdu</label>
                 <input id="customerEmail" type="email" name="customerEmail" th:value="${defaultEmail}" required placeholder="amina@unze.ba" />
 
-                <button type="submit" class="btn block">Nastavi na kartično plaćanje</button>
+                <label for="customerPhone">Telefon za dostavu</label>
+                <input id="customerPhone" type="text" name="customerPhone" th:value="${defaultPhone}" placeholder="npr. +387 61 000 000" />
+
+                <div th:if="${!#lists.isEmpty(addresses)}" style="margin: 14px 0;">
+                    <label>Sačuvane adrese</label>
+                    <div th:each="addr : ${addresses}" style="margin-bottom: 8px;">
+                        <label style="display: flex; gap: 8px; align-items: center; font-weight: normal;">
+                            <input type="radio"
+                                   name="selectedAddressId"
+                                   th:value="${addr.id}"
+                                   th:checked="${defaultAddress != null && defaultAddress.id == addr.id}" />
+                            <span>
+                                <strong th:text="${addr.label}">Kuća</strong>:
+                                <span th:text="${addr.formattedAddress}">Ulica 1, 71000 Sarajevo</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);">
+                    <label for="shippingStreet">Ili unesite novu adresu</label>
+                    <input id="addressLabel" type="text" name="addressLabel" placeholder="Oznaka (npr. Kuća)" style="margin-bottom: 8px;" />
+                    <input id="shippingStreet" type="text" name="shippingStreet" placeholder="Ulica i broj" style="margin-bottom: 8px;" />
+                    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
+                        <input id="shippingPostalCode" type="text" name="shippingPostalCode" placeholder="Poštanski broj" />
+                        <input id="shippingCity" type="text" name="shippingCity" placeholder="Grad" />
+                    </div>
+                    <label style="display: flex; gap: 8px; align-items: center; font-weight: normal; margin-top: 8px;">
+                        <input type="checkbox" name="saveNewAddress" value="true" />
+                        Sačuvaj ovu adresu u moj profil
+                    </label>
+                </div>
+
+                <button type="submit" class="btn block" style="margin-top: 16px;">Nastavi na kartično plaćanje</button>
                 <p class="note">Podaci su automatski preuzeti sa vašeg prijavljenog korisničkog računa.</p>
             </form>
         </section>
