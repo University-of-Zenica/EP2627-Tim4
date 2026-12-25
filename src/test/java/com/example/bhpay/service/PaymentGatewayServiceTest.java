@@ -52,7 +52,7 @@ class PaymentGatewayServiceTest {
         order.setAmount(amount);
         order.setCustomerName("Kupac Test");
         order.setCustomerEmail("kupac@bhpay.ba");
-        order.setStatus("CEKA_PLACANJE");
+        order.setStatus("NA_CEKANJU");
         return order;
     }
 

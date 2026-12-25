@@ -45,6 +45,8 @@ public class Product {
 
         if (n.contains("ajvar")) return "ajvar.png";
         if (n.contains("bagrem")) return "bagremed.png";
+        if (n.contains("kesten")) return "livadskimed.png";
+        if (n.contains("kadulj")) return "kadulja.webp";
         if (n.contains("livad")) return "livadskimed.png";
         if (n.contains("planin")) return "med1.jpg";
         if (n.contains("kajmak")) return "kajmak2.jpg";
@@ -52,8 +54,10 @@ public class Product {
         if (n.contains("nane")) return "nanacaj.png";
         if (n.contains("rahat") || n.contains("lokum")) return "rahatlokum.webp";
         if (n.contains("sipak") || n.contains("šipak") || n.contains("šipk")) return "sipak2.jpg";
+        if (n.contains("krajiš") || n.contains("krajis") || n.contains("suhi sir")) return "travnickisir.jpg";
         if (n.contains("sir") || n.contains("travni")) return "travnickisir.jpg";
         if (n.contains("mljev")) return "brazil.jpg";
+        if (n.contains("starograd")) return "zlatnadzezva.jpg";
         if (n.contains("kaf") || n.contains("džezv") || n.contains("dzezv")) return "zlatnadzezva.jpg";
 
         if (c.contains("med")) return "livadskimed.png";
@@ -62,7 +66,6 @@ public class Product {
         if (c.contains("slatkiš") || c.contains("slatkis")) return "rahatlokum.webp";
         return "zlatnadzezva.jpg";
     }
-
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

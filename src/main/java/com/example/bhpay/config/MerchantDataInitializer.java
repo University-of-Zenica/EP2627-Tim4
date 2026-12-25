@@ -74,9 +74,8 @@ public class MerchantDataInitializer implements CommandLineRunner {
                             "BA811290000000000066",
                             new BigDecimal("2.10"),
                             "Cazin"
-
                     )
-                    ));
+            ));
         }
 
         // Povezivanje svakog trgovca sa njegovim korisničkim računom
@@ -85,7 +84,6 @@ public class MerchantDataInitializer implements CommandLineRunner {
         );
 
         for (int i = 0; i < merchants.size(); i++) {
-
             Merchant merchant = merchants.get(i);
 
             // Ako trgovac već ima korisnički račun, preskačemo ga
