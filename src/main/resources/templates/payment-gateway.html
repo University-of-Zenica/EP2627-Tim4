@@ -96,6 +96,7 @@
                 <div class="line"><span>Trgovci</span><span th:text="${merchantLabel != null ? merchantLabel : order.merchant.name}">Trgovac</span></div>
                 <div class="line"><span>Kupac</span><span th:text="${order.customerName}">Kupac</span></div>
                 <div class="line"><span>Referenca</span><span th:text="${tx.transactionReference}">BHP-0000</span></div>
+                <div class="line"><span>Status</span><span th:text="${order.status}">NA_CEKANJU</span></div>
                 <div class="line"><span>Iznos (EUR)</span><span><span th:text="${tx.amountEur}">0.00</span> EUR</span></div>
                 <div class="line" style="margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--line);">
                     <span>Za platiti</span>
@@ -116,8 +117,9 @@
                 </div>
             </div>
 
-            <form action="/gateway/submit-card" method="POST">
+            <form id="cardPayForm" action="/gateway/submit-card" method="POST">
                 <input type="hidden" name="txRef" th:value="${tx.transactionReference}" />
+                <input type="hidden" name="idempotencyKey" th:value="${tx.idempotencyKey}" />
 
                 <label for="cardHolderName">Ime i prezime na kartici</label>
                 <input id="cardHolderName" type="text" name="cardHolderName" required th:value="${order.customerName}" />
@@ -136,8 +138,8 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn block">Potvrdi plaćanje (<span th:text="${tx.amountBam}">0.00</span> KM)</button>
-                <p class="note">Podaci kartice se tokenizuju u skladu sa PCI-DSS standardom.</p>
+                <button id="paySubmitBtn" type="submit" class="btn block">Potvrdi plaćanje (<span th:text="${tx.amountBam}">0.00</span> KM)</button>
+                <p class="note">Zaštićeno idempotentnim ključem protiv duple naplate i PCI-DSS tokenizacijom.</p>
             </form>
 
             <div class="test-box">
@@ -177,6 +179,8 @@
     const previewNum = document.getElementById('previewNum');
     const previewName = document.getElementById('previewName');
     const previewBrand = document.getElementById('previewBrand');
+    const payForm = document.getElementById('cardPayForm');
+    const payBtn = document.getElementById('paySubmitBtn');
 
     function updateCardPreview(rawVal) {
         let v = rawVal.replace(/\D/g, '').substring(0, 16);
@@ -205,6 +209,11 @@
         let v = e.target.value.replace(/\D/g, '').substring(0, 4);
         if (v.length >= 3) v = v.substring(0, 2) + '/' + v.substring(2);
         e.target.value = v;
+    });
+
+    payForm.addEventListener('submit', function () {
+        payBtn.disabled = true;
+        payBtn.textContent = 'Obrada plaćanja u toku...';
     });
 </script>
 </body>

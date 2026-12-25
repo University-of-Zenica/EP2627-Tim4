@@ -15,6 +15,15 @@ public class PaymentTransaction {
     @Column(nullable = false, unique = true)
     private String transactionReference;
 
+    @Column(unique = true)
+    private String idempotencyKey;
+
+    @Column(nullable = false)
+    private String paymentProvider = "BHPAY_CARD";
+
+    @Column(unique = true)
+    private String paypalOrderId;
+
     @Column(nullable = false)
     private BigDecimal amountBam;
 
@@ -44,6 +53,7 @@ public class PaymentTransaction {
     public PaymentTransaction() {
         this.createdAt = LocalDateTime.now();
         this.status = TransactionStatus.PENDING;
+        this.paymentProvider = "BHPAY_CARD";
     }
 
     public Long getId() { return id; }
@@ -51,6 +61,15 @@ public class PaymentTransaction {
 
     public String getTransactionReference() { return transactionReference; }
     public void setTransactionReference(String transactionReference) { this.transactionReference = transactionReference; }
+
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+
+    public String getPaymentProvider() { return paymentProvider; }
+    public void setPaymentProvider(String paymentProvider) { this.paymentProvider = paymentProvider; }
+
+    public String getPaypalOrderId() { return paypalOrderId; }
+    public void setPaypalOrderId(String paypalOrderId) { this.paypalOrderId = paypalOrderId; }
 
     public BigDecimal getAmountBam() { return amountBam; }
     public void setAmountBam(BigDecimal amountBam) { this.amountBam = amountBam; }
