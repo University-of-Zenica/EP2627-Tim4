@@ -50,6 +50,7 @@ public class PaymentGatewayService {
                 existing.setThreeDSecureVerified(false);
                 existing.setBankResponseMessage(null);
                 existing.setCompletedAt(null);
+                existing.setPaypalOrderId(null);
                 existing.setIdempotencyKey("idem_" + UUID.randomUUID());
                 threeDsAttempts.remove(existing.getTransactionReference());
                 order.setStatus("NA_CEKANJU");
@@ -72,6 +73,49 @@ public class PaymentGatewayService {
             tx.setStatus(TransactionStatus.PENDING);
             return transactionRepository.save(tx);
         });
+    }
+
+    @Transactional
+    public PaymentTransaction recordPayPalOrderCreated(String txRef, String paypalOrderId) {
+        PaymentTransaction tx = getByReference(txRef);
+        if (tx.getStatus() == TransactionStatus.APPROVED) {
+            return tx;
+        }
+        tx.setPaymentProvider("PAYPAL_SANDBOX");
+        tx.setPaypalOrderId(paypalOrderId);
+        tx.setStatus(TransactionStatus.PENDING);
+        tx.setBankResponseMessage("Preusmjereno na PayPal Sandbox (" + paypalOrderId + "). Čeka se potvrda kupca.");
+        return transactionRepository.save(tx);
+    }
+
+    @Transactional
+    public PaymentTransaction completePayPalPayment(String txRef, String paypalOrderId, String captureId, String paypalStatus) {
+        PaymentTransaction tx = getByReference(txRef);
+
+        if (tx.getStatus() == TransactionStatus.APPROVED) {
+            return tx;
+        }
+
+        Order order = tx.getOrder();
+        tx.setPaymentProvider("PAYPAL_SANDBOX");
+        if (paypalOrderId != null && !paypalOrderId.isBlank()) {
+            tx.setPaypalOrderId(paypalOrderId);
+        }
+
+        if ("COMPLETED".equalsIgnoreCase(paypalStatus)) {
+            tx.setStatus(TransactionStatus.APPROVED);
+            tx.setBankResponseMessage("PayPal Sandbox odobreno (Capture ID: " + captureId + ").");
+            tx.setCompletedAt(LocalDateTime.now());
+            order.setStatus("PLACENO");
+        } else {
+            tx.setStatus(TransactionStatus.DECLINED);
+            tx.setBankResponseMessage("PayPal Sandbox nije potvrdio uplatu (Status: " + paypalStatus + ").");
+            tx.setCompletedAt(LocalDateTime.now());
+            order.setStatus("ODBIJENO");
+        }
+
+        orderRepository.save(order);
+        return transactionRepository.save(tx);
     }
 
     @Transactional

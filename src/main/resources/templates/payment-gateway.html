@@ -7,27 +7,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     <style th:replace="~{fragments/style :: css}"></style>
     <style>
-        .pay-card.flat {
-            transform: none;
-            animation: none;
-            margin: 0 auto 22px;
-            max-width: 100%;
-            box-shadow: 0 18px 34px -18px rgba(15, 40, 112, .45);
-        }
-        input[type=password] {
-            width: 100%;
-            font: inherit;
-            padding: 14px;
-            border: 2px solid var(--line);
-            border-radius: 12px;
-            margin-bottom: 20px;
-            background: var(--white);
-        }
-        .row-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 14px;
-        }
         .alert-err {
             background: #FEE2E2;
             color: #991B1B;
@@ -38,7 +17,28 @@
             font-size: 14px;
             font-weight: 600;
         }
-        .test-box {
+        .paypal-box {
+            background: #F4F8FF;
+            border: 2px solid #BFD7FF;
+            border-radius: 16px;
+            padding: 24px;
+        }
+        .btn-paypal {
+            width: 100%;
+            background: #0070BA;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 12px;
+            padding: 16px 20px;
+            font: inherit;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background .15s ease;
+        }
+        .btn-paypal:hover { background: #005EA6; }
+        .btn-paypal:disabled { opacity: .65; cursor: not-allowed; }
+        .pp-info {
             margin-top: 18px;
             padding: 14px 16px;
             background: var(--paper);
@@ -48,17 +48,9 @@
             color: var(--muted);
             line-height: 1.65;
         }
-        .test-box strong { color: var(--ink); }
-        .test-box code {
-            background: var(--white);
-            border: 1px solid var(--line);
-            padding: 2px 6px;
-            border-radius: 6px;
-            font-weight: 700;
-            color: var(--blue-deep);
-        }
+        .pp-info strong { color: var(--ink); }
     </style>
-    <title>Sigurno kartično plaćanje - BHPay</title>
+    <title>PayPal plaćanje - BHPay</title>
 </head>
 <body>
 <header class="topbar"><div class="wrap">
@@ -71,8 +63,8 @@
 </div></header>
 
 <main class="wrap page">
-    <h1>Kartično plaćanje</h1>
-    <p class="lead">Unesite podatke platne kartice za realizaciju narudžbe #<span th:text="${order.id}">1</span>.</p>
+    <h1>PayPal plaćanje</h1>
+    <p class="lead">Završite plaćanje narudžbe #<span th:text="${order.id}">1</span> putem službenog PayPal Sandbox servisa.</p>
 
     <div class="checkout">
         <section class="panel summary" th:attr="data-cat=${order.product.category}">
@@ -108,112 +100,40 @@
         <section class="panel">
             <div th:if="${error}" class="alert-err" th:text="${error}">Poruka o grešci</div>
 
-            <div class="pay-card flat" aria-hidden="true">
-                <div class="chip-ic"></div>
-                <div class="num" id="previewNum">•••• •••• •••• ••••</div>
-                <div class="row">
-                    <span id="previewName" th:text="${#strings.toUpperCase(order.customerName)}">IME I PREZIME</span>
-                    <span class="brand" id="previewBrand">BHPay</span>
+            <div class="paypal-box">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <strong style="color: #003087; font-size: 18px;">PayPal Sandbox</strong>
+                    <span style="font-size: 14px; font-weight: 700; color: #0070BA;" th:text="${tx.amountEur} + ' EUR'">0.00 EUR</span>
                 </div>
+                <p style="font-size: 14px; color: var(--muted); margin-bottom: 18px; line-height: 1.6;">
+                    Klikom na dugme ispod bit ćete sigurno preusmjereni na PayPal Sandbox stranicu gdje potvrđujete uplatu sa svog PayPal naloga.
+                </p>
+
+                <form id="paypalForm" action="/gateway/paypal/create" method="POST">
+                    <input type="hidden" name="txRef" th:value="${tx.transactionReference}" />
+                    <button id="paypalBtn" type="submit" class="btn-paypal">
+                        Plati putem PayPal Sandbox (<span th:text="${tx.amountEur}">0.00</span> EUR)
+                    </button>
+                </form>
+
+                <p class="note" style="margin-top: 12px;">Transakcija je zaštićena idempotentnim ključem protiv duple naplate.</p>
             </div>
 
-            <form id="cardPayForm" action="/gateway/submit-card" method="POST">
-                <input type="hidden" name="txRef" th:value="${tx.transactionReference}" />
-                <input type="hidden" name="idempotencyKey" th:value="${tx.idempotencyKey}" />
-
-                <label for="cardHolderName">Ime i prezime na kartici</label>
-                <input id="cardHolderName" type="text" name="cardHolderName" required th:value="${order.customerName}" />
-
-                <label for="cardNumber">Broj kartice</label>
-                <input id="cardNumber" type="text" name="cardNumber" maxlength="19" required placeholder="4532 0151 1283 0366" autocomplete="off" />
-
-                <div class="row-2">
-                    <div>
-                        <label for="expiryDate">Datum isteka (MM/YY)</label>
-                        <input id="expiryDate" type="text" name="expiryDate" maxlength="5" required placeholder="12/28" />
-                    </div>
-                    <div>
-                        <label for="cvv">CVV kod</label>
-                        <input id="cvv" type="password" name="cvv" maxlength="4" required placeholder="123" />
-                    </div>
-                </div>
-
-                <button id="paySubmitBtn" type="submit" class="btn block">Potvrdi plaćanje (<span th:text="${tx.amountBam}">0.00</span> KM)</button>
-                <p class="note">Zaštićeno idempotentnim ključem protiv duple naplate i PCI-DSS tokenizacijom.</p>
-            </form>
-
-            <div class="test-box">
-                <strong>Testne kartice (kliknite za automatski unos):</strong>
-                <div style="display: grid; gap: 8px; margin-top: 8px;">
-                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
-                            onclick="fillTestCard('4532 0151 1283 0366')">
-                        <span>Odobreno (Visa)</span>
-                        <code>4532 0151 1283 0366</code>
-                    </button>
-                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
-                            onclick="fillTestCard('5425 2334 3010 9903')">
-                        <span>Odobreno (Mastercard)</span>
-                        <code>5425 2334 3010 9903</code>
-                    </button>
-                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
-                            onclick="fillTestCard('4532 0151 1283 0002')">
-                        <span>Odbijeno (nema sredstava)</span>
-                        <code>4532 0151 1283 0002</code>
-                    </button>
-                    <button type="button" class="btn ghost" style="justify-content: space-between; padding: 8px 12px; font-size: 13px;"
-                            onclick="fillTestCard('4532 0151 1281 9997')">
-                        <span>Odbijeno (blokirana kartica)</span>
-                        <code>4532 0151 1281 9997</code>
-                    </button>
-                </div>
+            <div class="pp-info">
+                <strong>Napomena za testiranje:</strong>
+                Na PayPal Sandbox ekranu prijavite se sa testnim kupcem (<code>sb-vbhtq54811427@personal.example.com</code>), potvrdite kupovinu i sistem će vas automatski vratiti na potvrdu plaćanja u BHPay aplikaciji.
             </div>
         </section>
     </div>
 </main>
 
 <script>
-    const numInput = document.getElementById('cardNumber');
-    const nameInput = document.getElementById('cardHolderName');
-    const expInput = document.getElementById('expiryDate');
-    const cvvInput = document.getElementById('cvv');
-    const previewNum = document.getElementById('previewNum');
-    const previewName = document.getElementById('previewName');
-    const previewBrand = document.getElementById('previewBrand');
-    const payForm = document.getElementById('cardPayForm');
-    const payBtn = document.getElementById('paySubmitBtn');
+    const paypalForm = document.getElementById('paypalForm');
+    const paypalBtn = document.getElementById('paypalBtn');
 
-    function updateCardPreview(rawVal) {
-        let v = rawVal.replace(/\D/g, '').substring(0, 16);
-        numInput.value = v.replace(/(.{4})/g, '$1 ').trim();
-        previewNum.textContent = numInput.value || '•••• •••• •••• ••••';
-        if (v.startsWith('4')) previewBrand.textContent = 'VISA';
-        else if (/^5[1-5]/.test(v) || /^2[2-7]/.test(v)) previewBrand.textContent = 'MASTERCARD';
-        else previewBrand.textContent = 'BHPay';
-    }
-
-    function fillTestCard(cardNumber) {
-        updateCardPreview(cardNumber);
-        if (!expInput.value) expInput.value = '12/29';
-        if (!cvvInput.value) cvvInput.value = '123';
-    }
-
-    numInput.addEventListener('input', function (e) {
-        updateCardPreview(e.target.value);
-    });
-
-    nameInput.addEventListener('input', function (e) {
-        previewName.textContent = e.target.value.toUpperCase() || 'IME I PREZIME';
-    });
-
-    expInput.addEventListener('input', function (e) {
-        let v = e.target.value.replace(/\D/g, '').substring(0, 4);
-        if (v.length >= 3) v = v.substring(0, 2) + '/' + v.substring(2);
-        e.target.value = v;
-    });
-
-    payForm.addEventListener('submit', function () {
-        payBtn.disabled = true;
-        payBtn.textContent = 'Obrada plaćanja u toku...';
+    paypalForm.addEventListener('submit', function () {
+        paypalBtn.disabled = true;
+        paypalBtn.textContent = 'Povezivanje sa PayPal Sandbox...';
     });
 </script>
 </body>
