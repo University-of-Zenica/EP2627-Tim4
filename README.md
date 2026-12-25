@@ -112,6 +112,20 @@ erDiagram
     - Odbijeno — blokirana kartica (Kod 05): `4532 0151 1281 9997`
     - 3D Secure OTP kod (za iznose iznad 15.00 KM): `123456`
 
+## Konfiguracija PayPal Sandbox plaćanja
+
+Aplikacija koristi **PayPal Orders v2 Sandbox API** za obradu plaćanja u EUR valuti. Osjetljivi API ključevi nisu pohranjeni u izvornom kodu, već se učitavaju putem environment varijabli:
+
+* `PAYPAL_CLIENT_ID` – Client ID sa PayPal Developer Sandbox aplikacije (US Merchant nalog)
+* `PAYPAL_CLIENT_SECRET` – Secret ključ sa PayPal Developer Sandbox aplikacije
+
+### Pokretanje u IntelliJ IDEA
+1. Otvorite **Run / Debug Configurations** za `BhPayApplication`.
+2. U polje **Environment variables** unesite:
+   `PAYPAL_CLIENT_ID=nas_client_id;PAYPAL_CLIENT_SECRET=nas_kljuc`
+3. Pokrenite aplikaciju i prilikom plaćanja prijavite se sa testnim kupcem (**US Personal** Sandbox račun. U našem slučaju je to `bhpay@placanje.ba`).
+
+
 ## Tehnologije, testiranje i pokretanje
 
 - **Backend i baza:** Java 27, Spring Boot 4.1.2 (Spring Web, Spring Data JPA), H2 baza podataka sa automatskom inicijalizacijom podataka (`MerchantDataInitializer`, `ProductDataInitializer`, `UserDataInitializer`).
