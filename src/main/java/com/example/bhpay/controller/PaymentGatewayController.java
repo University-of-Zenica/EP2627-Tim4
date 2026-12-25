@@ -7,6 +7,7 @@ import com.example.bhpay.model.User;
 import com.example.bhpay.repository.OrderRepository;
 import com.example.bhpay.repository.PaymentTransactionRepository;
 import com.example.bhpay.service.OrderService;
+import com.example.bhpay.service.PayPalSandboxService;
 import com.example.bhpay.service.PaymentGatewayService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
@@ -27,15 +28,18 @@ public class PaymentGatewayController {
     private static final BigDecimal EUR_EXCHANGE_RATE = new BigDecimal("1.95583");
 
     private final PaymentGatewayService gatewayService;
+    private final PayPalSandboxService payPalSandboxService;
     private final OrderService orderService;
     private final OrderRepository orderRepository;
     private final PaymentTransactionRepository transactionRepository;
 
     public PaymentGatewayController(PaymentGatewayService gatewayService,
+                                    PayPalSandboxService payPalSandboxService,
                                     OrderService orderService,
                                     OrderRepository orderRepository,
                                     PaymentTransactionRepository transactionRepository) {
         this.gatewayService = gatewayService;
+        this.payPalSandboxService = payPalSandboxService;
         this.orderService = orderService;
         this.orderRepository = orderRepository;
         this.transactionRepository = transactionRepository;
@@ -99,9 +103,119 @@ public class PaymentGatewayController {
         model.addAttribute("tx", tx);
         model.addAttribute("order", tx.getOrder());
         model.addAttribute("loggedUser", loggedUser);
+        model.addAttribute("paypalConfigured", payPalSandboxService.isConfigured());
         model.addAttribute("batchItems", session.getAttribute("checkoutItemsSnapshot"));
         model.addAttribute("merchantLabel", session.getAttribute("checkoutMerchantLabel"));
         return "payment-gateway";
+    }
+
+    @PostMapping("/paypal/create")
+    public String startPayPalPayment(@RequestParam String txRef,
+                                     HttpSession session,
+                                     RedirectAttributes redirectAttributes) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLogin("Prijavite se da biste izvršili plaćanje");
+        }
+
+        PaymentTransaction tx = gatewayService.getByReference(txRef);
+        if (!isOrderOwnedByUser(tx.getOrder(), loggedUser)) {
+            return "redirect:/";
+        }
+
+        if (tx.getStatus() == TransactionStatus.APPROVED) {
+            return "redirect:/payment-success/" + tx.getOrder().getId();
+        }
+
+        try {
+            PayPalSandboxService.PayPalOrderResponse ppOrder = payPalSandboxService.createSandboxOrder(
+                    tx.getTransactionReference(),
+                    tx.getIdempotencyKey(),
+                    tx.getAmountEur(),
+                    "BHPay narudžba #" + tx.getOrder().getId()
+            );
+            gatewayService.recordPayPalOrderCreated(txRef, ppOrder.paypalOrderId());
+            return "redirect:" + ppOrder.approvalUrl();
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/gateway/pay/" + tx.getOrder().getId();
+        }
+    }
+
+    @GetMapping("/paypal/capture")
+    public String capturePayPalPayment(@RequestParam String txRef,
+                                       @RequestParam(name = "token", required = false) String paypalToken,
+                                       HttpSession session,
+                                       RedirectAttributes redirectAttributes) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLogin("Prijavite se da biste završili PayPal plaćanje");
+        }
+
+        PaymentTransaction tx = gatewayService.getByReference(txRef);
+        if (!isOrderOwnedByUser(tx.getOrder(), loggedUser)) {
+            return "redirect:/";
+        }
+
+        if (tx.getStatus() == TransactionStatus.APPROVED) {
+            return "redirect:/payment-success/" + tx.getOrder().getId();
+        }
+
+        String effectivePaypalOrderId = (paypalToken != null && !paypalToken.isBlank())
+                ? paypalToken
+                : tx.getPaypalOrderId();
+
+        if (effectivePaypalOrderId == null || effectivePaypalOrderId.isBlank()) {
+            redirectAttributes.addFlashAttribute("error", "Nedostaje identifikator PayPal narudžbe.");
+            return "redirect:/gateway/pay/" + tx.getOrder().getId();
+        }
+
+        try {
+            PayPalSandboxService.PayPalCaptureResponse capture = payPalSandboxService.captureSandboxOrder(
+                    effectivePaypalOrderId,
+                    tx.getIdempotencyKey()
+            );
+            PaymentTransaction updated = gatewayService.completePayPalPayment(
+                    txRef,
+                    capture.paypalOrderId(),
+                    capture.captureId(),
+                    capture.status()
+            );
+
+            if (updated.getStatus() == TransactionStatus.APPROVED) {
+                syncBatchOrdersStatus(session, updated.getOrder(), "PLACENO");
+                return "redirect:/payment-success/" + updated.getOrder().getId();
+            }
+
+            syncBatchOrdersStatus(session, updated.getOrder(), "ODBIJENO");
+            return "redirect:/gateway/declined/" + updated.getTransactionReference();
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/gateway/pay/" + tx.getOrder().getId();
+        }
+    }
+
+    @GetMapping("/paypal/cancel")
+    public String cancelPayPalPayment(@RequestParam String txRef,
+                                      HttpSession session,
+                                      RedirectAttributes redirectAttributes) {
+        User loggedUser = getLoggedUser(session);
+        if (loggedUser == null) {
+            return redirectToLogin("Prijavite se za pregled narudžbe");
+        }
+
+        PaymentTransaction tx = gatewayService.getByReference(txRef);
+        if (!isOrderOwnedByUser(tx.getOrder(), loggedUser)) {
+            return "redirect:/";
+        }
+
+        PaymentTransaction cancelled = gatewayService.cancelTransaction(
+                txRef,
+                "Kupac je otkazao plaćanje na PayPal Sandbox stranici."
+        );
+        syncBatchOrdersStatus(session, cancelled.getOrder(), "OTKAZANO");
+        redirectAttributes.addFlashAttribute("error", "Plaćanje putem PayPal-a je otkazano. Narudžba nije naplaćena.");
+        return "redirect:/gateway/pay/" + cancelled.getOrder().getId();
     }
 
     @PostMapping("/submit-card")
