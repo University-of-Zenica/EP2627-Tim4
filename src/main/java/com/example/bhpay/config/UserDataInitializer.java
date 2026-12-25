@@ -23,6 +23,7 @@ public class UserDataInitializer {
                         "KUPAC"
                 ));
             }
+            // Ostali trgovci (trgovac2..trgovac6) se kreiraju i povezuju u MerchantDataInitializer (@Order(1))
             if (!userRepository.existsByEmail("trgovac@bhpay.ba")) {
                 userRepository.save(new User(
                         "Bosanska Kahva d.o.o.",

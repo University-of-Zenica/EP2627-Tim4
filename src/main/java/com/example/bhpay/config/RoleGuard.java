@@ -29,10 +29,14 @@ public final class RoleGuard {
         return "ADMIN".equals(r);
     }
 
+    public static boolean canAccessAdminOrders(User user) {
+        return isMerchant(user) || isAdmin(user);
+    }
+
     public static String blockMerchantFromBuyerPages(HttpSession session) {
         User user = getLoggedUser(session);
         if (isMerchant(user)) {
-            return "redirect:/merchant/dashboard"; // ako Ines koristi drugu rutu, promijeni samo ovaj URL
+            return "redirect:/merchant/dashboard";
         }
         return null;
     }

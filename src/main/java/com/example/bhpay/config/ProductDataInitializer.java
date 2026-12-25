@@ -5,7 +5,7 @@ import com.example.bhpay.model.Product;
 import com.example.bhpay.repository.MerchantRepository;
 import com.example.bhpay.repository.ProductRepository;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.core.annotation.Order; // NIJE naš entitet Order
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -52,7 +52,7 @@ public class ProductDataInitializer implements CommandLineRunner {
                 new Product("Čaj od Kamilice (50g)", "Ručno brana kamilica", "Čaj", new BigDecimal("4.50"), caj),
                 new Product("Čaj od Šipka (100g)", "Sušeni šipak", "Čaj", new BigDecimal("5.50"), med),
 
-                new Product("Domaći Ajvar (720g)", "Pečeni paprike, bez konzervansa", "Specijaliteti", new BigDecimal("8.50"), una),
+                new Product("Domaći Ajvar (720g)", "Pečene paprike, bez konzervansa", "Specijaliteti", new BigDecimal("8.50"), una),
                 new Product("Kajmak (500g)", "Domaći mladi kajmak", "Specijaliteti", new BigDecimal("9.00"), una),
                 new Product("Travnički Sir (400g)", "Polutvrdi bijeli sir", "Specijaliteti", new BigDecimal("11.00"), hercegovina),
                 new Product("Hercegovački Kaduljin Med (500g)", "Domaći med iz Hercegovine", "Med", new BigDecimal("15.00"), hercegovina),
