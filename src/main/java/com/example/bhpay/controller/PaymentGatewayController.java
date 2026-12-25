@@ -106,6 +106,7 @@ public class PaymentGatewayController {
 
     @PostMapping("/submit-card")
     public String submitCard(@RequestParam String txRef,
+                             @RequestParam(required = false) String idempotencyKey,
                              @RequestParam String cardHolderName,
                              @RequestParam String cardNumber,
                              @RequestParam String expiryDate,
@@ -123,15 +124,15 @@ public class PaymentGatewayController {
         }
 
         try {
-            PaymentTransaction tx = gatewayService.submitCardDetails(
-                    txRef, cardHolderName, cardNumber, expiryDate, cvv);
+            PaymentTransaction tx = gatewayService.submitCardDetailsIdempotent(
+                    txRef, idempotencyKey, cardHolderName, cardNumber, expiryDate, cvv);
 
             if (tx.getStatus() == TransactionStatus.PENDING && gatewayService.requiresThreeDSecure(tx)) {
                 return "redirect:/gateway/3ds/" + tx.getTransactionReference();
             }
 
             if (tx.getStatus() == TransactionStatus.DECLINED) {
-                syncBatchOrdersStatus(session, tx.getOrder(), "OTKAZANO");
+                syncBatchOrdersStatus(session, tx.getOrder(), "ODBIJENO");
                 return "redirect:/gateway/declined/" + tx.getTransactionReference();
             }
 
@@ -188,7 +189,7 @@ public class PaymentGatewayController {
         try {
             PaymentTransaction tx = gatewayService.verifyThreeDSecure(txRef, otpCode);
             if (tx.getStatus() == TransactionStatus.DECLINED) {
-                syncBatchOrdersStatus(session, tx.getOrder(), "OTKAZANO");
+                syncBatchOrdersStatus(session, tx.getOrder(), "ODBIJENO");
                 return "redirect:/gateway/declined/" + tx.getTransactionReference();
             }
             syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO");

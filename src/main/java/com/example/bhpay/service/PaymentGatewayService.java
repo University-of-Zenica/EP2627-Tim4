@@ -14,6 +14,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -43,12 +44,20 @@ public class PaymentGatewayService {
                 .orElseThrow(() -> new IllegalArgumentException("Narudžba ne postoji: " + orderId));
 
         return transactionRepository.findByOrderId(orderId).map(existing -> {
-            if (existing.getStatus() == TransactionStatus.DECLINED) {
+            if (existing.getStatus() == TransactionStatus.DECLINED
+                    || existing.getStatus() == TransactionStatus.CANCELLED) {
                 existing.setStatus(TransactionStatus.PENDING);
                 existing.setThreeDSecureVerified(false);
                 existing.setBankResponseMessage(null);
                 existing.setCompletedAt(null);
+                existing.setIdempotencyKey("idem_" + UUID.randomUUID());
                 threeDsAttempts.remove(existing.getTransactionReference());
+                order.setStatus("NA_CEKANJU");
+                orderRepository.save(order);
+                return transactionRepository.save(existing);
+            }
+            if (existing.getIdempotencyKey() == null) {
+                existing.setIdempotencyKey("idem_" + UUID.randomUUID());
                 return transactionRepository.save(existing);
             }
             return existing;
@@ -58,6 +67,8 @@ public class PaymentGatewayService {
             tx.setAmountBam(order.getAmount());
             tx.setAmountEur(order.getAmount().divide(EUR_EXCHANGE_RATE, 2, RoundingMode.HALF_UP));
             tx.setTransactionReference("BHP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+            tx.setIdempotencyKey("idem_" + UUID.randomUUID());
+            tx.setPaymentProvider("BHPAY_CARD");
             tx.setStatus(TransactionStatus.PENDING);
             return transactionRepository.save(tx);
         });
@@ -66,10 +77,30 @@ public class PaymentGatewayService {
     @Transactional
     public PaymentTransaction submitCardDetails(String txRef, String cardHolderName,
                                                 String rawCardNumber, String expiryDate, String cvv) {
+        return submitCardDetailsIdempotent(txRef, null, cardHolderName, rawCardNumber, expiryDate, cvv);
+    }
+
+    @Transactional
+    public PaymentTransaction submitCardDetailsIdempotent(String txRef, String idempotencyKey,
+                                                          String cardHolderName, String rawCardNumber,
+                                                          String expiryDate, String cvv) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            Optional<PaymentTransaction> alreadyProcessed = transactionRepository.findByIdempotencyKey(idempotencyKey);
+            if (alreadyProcessed.isPresent() && alreadyProcessed.get().getStatus() != TransactionStatus.PENDING) {
+                return alreadyProcessed.get();
+            }
+        }
+
         PaymentTransaction tx = getByReference(txRef);
 
         if (tx.getStatus() == TransactionStatus.APPROVED) {
+            if (idempotencyKey != null && !idempotencyKey.isBlank() && idempotencyKey.equals(tx.getIdempotencyKey())) {
+                return tx;
+            }
             throw new IllegalStateException("Ova transakcija je već uspješno plaćena.");
+        }
+        if (tx.getStatus() == TransactionStatus.DECLINED || tx.getStatus() == TransactionStatus.CANCELLED) {
+            return tx;
         }
 
         String cleanNumber = rawCardNumber == null ? "" : rawCardNumber.replaceAll("[\\s-]+", "");
@@ -89,6 +120,10 @@ public class PaymentGatewayService {
             throw new IllegalArgumentException("CVV sigurnosni kod mora sadržavati tačno 3 ili 4 cifre.");
         }
 
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            tx.setIdempotencyKey(idempotencyKey);
+        }
+
         String brand = detectCardBrand(cleanNumber);
         String masked = "**** **** **** " + cleanNumber.substring(cleanNumber.length() - 4);
         String token = "tok_" + UUID.randomUUID().toString().replace("-", "");
@@ -96,6 +131,7 @@ public class PaymentGatewayService {
         CardDetails card = new CardDetails(cardHolderName.trim().toUpperCase(), masked, brand, cleanExpiry, token);
         cardDetailsRepository.save(card);
         tx.setCardDetails(card);
+        tx.setPaymentProvider("BHPAY_CARD");
         threeDsAttempts.remove(txRef);
 
         if (tx.getAmountBam().compareTo(THREE_DS_THRESHOLD) <= 0) {
@@ -111,6 +147,9 @@ public class PaymentGatewayService {
     public PaymentTransaction verifyThreeDSecure(String txRef, String otpCode) {
         PaymentTransaction tx = getByReference(txRef);
 
+        if (tx.getStatus() == TransactionStatus.APPROVED || tx.getStatus() == TransactionStatus.DECLINED) {
+            return tx;
+        }
         if (tx.getCardDetails() == null) {
             throw new IllegalStateException("Podaci kartice nisu uneseni.");
         }
@@ -130,7 +169,7 @@ public class PaymentGatewayService {
                 tx.setBankResponseMessage("Odbijeno (Kod 55): Prekoračen maksimalan broj pogrešnih 3D Secure OTP pokušaja.");
                 tx.setCompletedAt(LocalDateTime.now());
                 Order order = tx.getOrder();
-                order.setStatus("OTKAZANO");
+                order.setStatus("ODBIJENO");
                 orderRepository.save(order);
                 return transactionRepository.save(tx);
             }
@@ -144,17 +183,32 @@ public class PaymentGatewayService {
         return authorizeWithBank(tx, last4);
     }
 
+    @Transactional
+    public PaymentTransaction cancelTransaction(String txRef, String reason) {
+        PaymentTransaction tx = getByReference(txRef);
+        if (tx.getStatus() == TransactionStatus.APPROVED) {
+            return tx;
+        }
+        tx.setStatus(TransactionStatus.CANCELLED);
+        tx.setBankResponseMessage(reason != null ? reason : "Plaćanje je otkazano od strane kupca.");
+        tx.setCompletedAt(LocalDateTime.now());
+        Order order = tx.getOrder();
+        order.setStatus("OTKAZANO");
+        orderRepository.save(order);
+        return transactionRepository.save(tx);
+    }
+
     private PaymentTransaction authorizeWithBank(PaymentTransaction tx, String cardNumberOrLast4) {
         Order order = tx.getOrder();
 
         if (cardNumberOrLast4.endsWith("0002")) {
             tx.setStatus(TransactionStatus.DECLINED);
             tx.setBankResponseMessage("Odbijeno (Kod 51): Nedovoljno sredstava na računu.");
-            order.setStatus("OTKAZANO");
+            order.setStatus("ODBIJENO");
         } else if (cardNumberOrLast4.endsWith("9997")) {
             tx.setStatus(TransactionStatus.DECLINED);
             tx.setBankResponseMessage("Odbijeno (Kod 05): Kartica je ograničena ili blokirana.");
-            order.setStatus("OTKAZANO");
+            order.setStatus("ODBIJENO");
         } else {
             tx.setStatus(TransactionStatus.APPROVED);
             tx.setBankResponseMessage("Odobreno (Kod 00): Transakcija uspješno realizovana.");

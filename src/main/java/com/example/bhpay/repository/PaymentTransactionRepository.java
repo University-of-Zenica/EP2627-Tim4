@@ -12,5 +12,7 @@ import java.util.Optional;
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
     Optional<PaymentTransaction> findByTransactionReference(String transactionReference);
     Optional<PaymentTransaction> findByOrderId(Long orderId);
+    Optional<PaymentTransaction> findByIdempotencyKey(String idempotencyKey);
+    Optional<PaymentTransaction> findByPaypalOrderId(String paypalOrderId);
     List<PaymentTransaction> findByStatus(TransactionStatus status);
 }

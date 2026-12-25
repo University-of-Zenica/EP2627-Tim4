@@ -78,6 +78,7 @@ class PaymentGatewayServiceTest {
         assertEquals(new BigDecimal("19.56"), tx.getAmountBam());
         assertEquals(new BigDecimal("10.00"), tx.getAmountEur());
         assertTrue(tx.getTransactionReference().startsWith("BHP-"));
+        assertNotNull(tx.getIdempotencyKey());
     }
 
     @Test
@@ -130,7 +131,7 @@ class PaymentGatewayServiceTest {
     }
 
     @Test
-    void verifyThreeDSecure_ThreeWrongAttempts_DeclinesTransactionAndCancelsOrder() {
+    void verifyThreeDSecure_ThreeWrongAttempts_DeclinesTransactionAndMarksOrderDeclined() {
         Order order = createOrder(5L, new BigDecimal("50.00"));
         PaymentTransaction tx = createPendingTx("BHP-3DSFAIL", order);
         tx.setCardDetails(new CardDetails("KUPAC TEST", "**** **** **** 0366", "VISA", "12/29", "tok_test"));
@@ -144,7 +145,7 @@ class PaymentGatewayServiceTest {
         PaymentTransaction declined = paymentGatewayService.verifyThreeDSecure("BHP-3DSFAIL", "333333");
 
         assertEquals(TransactionStatus.DECLINED, declined.getStatus());
-        assertEquals("OTKAZANO", order.getStatus());
+        assertEquals("ODBIJENO", order.getStatus());
         assertTrue(declined.getBankResponseMessage().contains("Kod 55"));
     }
 
@@ -159,7 +160,7 @@ class PaymentGatewayServiceTest {
         );
 
         assertEquals(TransactionStatus.DECLINED, result.getStatus());
-        assertEquals("OTKAZANO", order.getStatus());
+        assertEquals("ODBIJENO", order.getStatus());
         assertTrue(result.getBankResponseMessage().contains("Kod 51"));
     }
 
@@ -174,7 +175,7 @@ class PaymentGatewayServiceTest {
         );
 
         assertEquals(TransactionStatus.DECLINED, result.getStatus());
-        assertEquals("OTKAZANO", order.getStatus());
+        assertEquals("ODBIJENO", order.getStatus());
         assertTrue(result.getBankResponseMessage().contains("Kod 05"));
     }
 
@@ -205,12 +206,12 @@ class PaymentGatewayServiceTest {
     @Test
     void submitCardDetails_InvalidCvv_ThrowsException() {
         Order order = createOrder(10L, new BigDecimal("10.00"));
-        PaymentTransaction tx = createPendingTx("BHP-CVV", order);
-        when(transactionRepository.findByTransactionReference("BHP-CVV")).thenReturn(Optional.of(tx));
+        PaymentTransaction tx = createPendingTx("BHP-BADCVV", order);
+        when(transactionRepository.findByTransactionReference("BHP-BADCVV")).thenReturn(Optional.of(tx));
 
         assertThrows(IllegalArgumentException.class, () ->
                 paymentGatewayService.submitCardDetails(
-                        "BHP-CVV", "Kupac Test", "4532 0151 1283 0366", "12/29", "12"
+                        "BHP-BADCVV", "Kupac Test", "4532 0151 1283 0366", "12/29", "12"
                 ));
     }
 
@@ -225,5 +226,34 @@ class PaymentGatewayServiceTest {
                 paymentGatewayService.submitCardDetails(
                         "BHP-DONE", "Kupac Test", "4532 0151 1283 0366", "12/29", "123"
                 ));
+    }
+
+    @Test
+    void submitCardDetailsIdempotent_DuplicateCallWithSameKey_ReturnsExistingWithoutDoubleCharge() {
+        Order order = createOrder(12L, new BigDecimal("10.00"));
+        PaymentTransaction approvedTx = createPendingTx("BHP-IDEM", order);
+        approvedTx.setIdempotencyKey("idem_abc123");
+        approvedTx.setStatus(TransactionStatus.APPROVED);
+
+        when(transactionRepository.findByIdempotencyKey("idem_abc123")).thenReturn(Optional.of(approvedTx));
+
+        PaymentTransaction secondCall = paymentGatewayService.submitCardDetailsIdempotent(
+                "BHP-IDEM", "idem_abc123", "Kupac Test", "4532 0151 1283 0366", "12/29", "123"
+        );
+
+        assertSame(approvedTx, secondCall);
+        verify(cardDetailsRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelTransaction_SetsCancelledStatusOnTransactionAndOrder() {
+        Order order = createOrder(13L, new BigDecimal("10.00"));
+        PaymentTransaction pendingTx = createPendingTx("BHP-CANCEL", order);
+        when(transactionRepository.findByTransactionReference("BHP-CANCEL")).thenReturn(Optional.of(pendingTx));
+
+        PaymentTransaction cancelled = paymentGatewayService.cancelTransaction("BHP-CANCEL", "Kupac otkazao plaćanje.");
+
+        assertEquals(TransactionStatus.CANCELLED, cancelled.getStatus());
+        assertEquals("OTKAZANO", order.getStatus());
     }
 }
