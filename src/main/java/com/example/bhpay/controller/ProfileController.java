@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -74,30 +75,54 @@ public class ProfileController {
     }
 
     @PostMapping("/profile/phone")
-    public String updatePhone(@RequestParam String phone, HttpSession session) {
+    public String updatePhone(@RequestParam(required = false) String phone,
+                              HttpSession session,
+                              RedirectAttributes redirectAttributes) {
         User loggedUser = RoleGuard.getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLogin("Prijavite se da biste ažurirali profil");
         }
 
+        String cleaned = phone != null ? phone.trim() : "";
+        if (!cleaned.isEmpty() && !cleaned.matches("^[+0-9\\s()-]{6,25}$")) {
+            redirectAttributes.addFlashAttribute("profileError", "Unesite ispravan broj telefona (npr. +387 61 000 000).");
+            return "redirect:/profile";
+        }
+
         userRepository.findById(loggedUser.getId()).ifPresent(user -> {
-            user.setPhone(phone.trim());
+            user.setPhone(cleaned.isEmpty() ? null : cleaned);
             userRepository.save(user);
             session.setAttribute("loggedUser", user);
         });
+        redirectAttributes.addFlashAttribute("profileSuccess", "Broj telefona je sačuvan.");
         return "redirect:/profile";
     }
 
     @PostMapping("/profile/addresses")
-    public String addAddress(@RequestParam String label,
-                             @RequestParam String street,
-                             @RequestParam String city,
-                             @RequestParam String postalCode,
+    public String addAddress(@RequestParam(required = false) String label,
+                             @RequestParam(required = false) String street,
+                             @RequestParam(required = false) String city,
+                             @RequestParam(required = false) String postalCode,
                              @RequestParam(defaultValue = "false") boolean defaultAddress,
-                             HttpSession session) {
+                             HttpSession session,
+                             RedirectAttributes redirectAttributes) {
         User loggedUser = RoleGuard.getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLogin("Prijavite se da biste dodali adresu");
+        }
+
+        String streetClean = street != null ? street.trim() : "";
+        String cityClean = city != null ? city.trim() : "";
+        String postalClean = postalCode != null ? postalCode.trim() : "";
+        String labelClean = (label == null || label.trim().isEmpty()) ? "Dostava" : label.trim();
+
+        if (streetClean.isEmpty() || cityClean.isEmpty() || postalClean.isEmpty()) {
+            redirectAttributes.addFlashAttribute("profileError", "Popunite ulicu, poštanski broj i grad.");
+            return "redirect:/profile";
+        }
+        if (!postalClean.matches("^[0-9]{4,10}$")) {
+            redirectAttributes.addFlashAttribute("profileError", "Poštanski broj mora sadržavati samo cifre (4 do 10 znakova).");
+            return "redirect:/profile";
         }
 
         User freshUser = userRepository.findById(loggedUser.getId()).orElse(loggedUser);
@@ -112,18 +137,21 @@ public class ProfileController {
 
         Address newAddress = new Address(
                 freshUser,
-                label.trim().isEmpty() ? "Dostava" : label.trim(),
-                street.trim(),
-                city.trim(),
-                postalCode.trim(),
+                labelClean,
+                streetClean,
+                cityClean,
+                postalClean,
                 defaultAddress || existing.isEmpty()
         );
         addressRepository.save(newAddress);
+        redirectAttributes.addFlashAttribute("profileSuccess", "Adresa je dodana.");
         return "redirect:/profile";
     }
 
     @PostMapping("/profile/addresses/{id}/default")
-    public String setDefaultAddress(@PathVariable Long id, HttpSession session) {
+    public String setDefaultAddress(@PathVariable Long id,
+                                    HttpSession session,
+                                    RedirectAttributes redirectAttributes) {
         User loggedUser = RoleGuard.getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLogin("Prijavite se");
@@ -136,19 +164,29 @@ public class ProfileController {
                 addr.setDefaultAddress(addr.getId().equals(id));
             }
             addressRepository.saveAll(all);
+            redirectAttributes.addFlashAttribute("profileSuccess", "Podrazumijevana adresa je ažurirana.");
+        } else {
+            redirectAttributes.addFlashAttribute("profileError", "Adresa nije pronađena.");
         }
         return "redirect:/profile";
     }
 
     @PostMapping("/profile/addresses/{id}/delete")
-    public String deleteAddress(@PathVariable Long id, HttpSession session) {
+    public String deleteAddress(@PathVariable Long id,
+                                HttpSession session,
+                                RedirectAttributes redirectAttributes) {
         User loggedUser = RoleGuard.getLoggedUser(session);
         if (loggedUser == null) {
             return redirectToLogin("Prijavite se");
         }
 
-        addressRepository.findByIdAndUserId(id, loggedUser.getId())
-                .ifPresent(addressRepository::delete);
+        Optional<Address> targetOpt = addressRepository.findByIdAndUserId(id, loggedUser.getId());
+        if (targetOpt.isPresent()) {
+            addressRepository.delete(targetOpt.get());
+            redirectAttributes.addFlashAttribute("profileSuccess", "Adresa je obrisana.");
+        } else {
+            redirectAttributes.addFlashAttribute("profileError", "Adresa nije pronađena.");
+        }
         return "redirect:/profile";
     }
 }

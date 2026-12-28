@@ -29,12 +29,6 @@ public class Order {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    public User getCustomer() { return customer; }
-    public void setCustomer(User customer) { this.customer = customer; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-
     private String productName;   // naziv u trenutku kupovine
 
     @Column(nullable = false, precision = 10, scale = 2)
@@ -42,6 +36,9 @@ public class Order {
 
     private String customerName;
     private String customerEmail;
+    private String customerPhone;
+    private String shippingAddress;
+    private String paymentMethod;
     private String status;        // "NA_CEKANJU", "PLACENO", "OTKAZANO"
 
     public Order() {
@@ -68,6 +65,12 @@ public class Order {
     public Merchant getMerchant() { return merchant; }
     public void setMerchant(Merchant merchant) { this.merchant = merchant; }
 
+    public User getCustomer() { return customer; }
+    public void setCustomer(User customer) { this.customer = customer; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
     public String getProductName() { return productName; }
     public void setProductName(String productName) { this.productName = productName; }
 
@@ -79,6 +82,15 @@ public class Order {
 
     public String getCustomerEmail() { return customerEmail; }
     public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
+
+    public String getCustomerPhone() { return customerPhone; }
+    public void setCustomerPhone(String customerPhone) { this.customerPhone = customerPhone; }
+
+    public String getShippingAddress() { return shippingAddress; }
+    public void setShippingAddress(String shippingAddress) { this.shippingAddress = shippingAddress; }
+
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
