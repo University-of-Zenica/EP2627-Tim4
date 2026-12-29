@@ -104,7 +104,7 @@ erDiagram
 
 - **Testni nalozi (lozinka za sve: `123456`):**
     - Kupac: `kupac@bhpay.ba`
-    - Trgovci: `trgovac@bhpay.ba` (2.50%), `trgovac2@bhpay.ba` (2.20%), `trgovac3@bhpay.ba` (2.50%), `trgovac4@bhpay.ba` (1.90%)
+    - Trgovci: `trgovac@bhpay.ba` (2.50%), `trgovac2@bhpay.ba` (2.20%), `trgovac3@bhpay.ba` (3.00%), `trgovac4@bhpay.ba` (1.90%),`trgovac5@bhpay.ba` (2.40%), `trgovac6@bhpay.ba` (2.10%)
 - **Testne platne kartice:**
     - Odobreno (Visa): `4532 0151 1283 0366`
     - Odobreno (Mastercard): `5425 2334 3010 9903`
