@@ -50,6 +50,17 @@ class PayPalSandboxServiceTest {
     }
 
     @Test
+    void createSandboxOrder_throwsClearExceptionWhenAmountIsZeroOrNegative() {
+        PayPalSandboxService service = new PayPalSandboxService(
+                "https://api-m.sandbox.paypal.com", "test-id", "test-secret", "http://localhost:8080"
+        );
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.createSandboxOrder("BHP-TEST0002", "idem-key-002", BigDecimal.ZERO, "Test")
+        );
+    }
+
+    @Test
     void captureSandboxOrder_throwsClearExceptionWhenCredentialsAreMissing() {
         PayPalSandboxService service = new PayPalSandboxService(
                 "https://api-m.sandbox.paypal.com", "   ", null, "http://localhost:8080"
@@ -60,5 +71,15 @@ class PayPalSandboxServiceTest {
         );
 
         assertTrue(ex.getMessage().contains("PAYPAL_CLIENT_SECRET"));
+    }
+
+    @Test
+    void fetchAccessToken_handlesUnreachableSandboxServerGracefully() {
+        PayPalSandboxService service = new PayPalSandboxService(
+                "http://127.0.0.1:59999", "test-id", "test-secret", "http://localhost:8080"
+        );
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, service::fetchAccessToken);
+        assertTrue(ex.getMessage().contains("PayPal Sandbox"));
     }
 }

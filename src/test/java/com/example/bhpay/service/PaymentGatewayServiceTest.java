@@ -82,6 +82,74 @@ class PaymentGatewayServiceTest {
     }
 
     @Test
+    void vatAndTotalCalculation_MatchesP04RulesWithoutRoundingDrift() {
+        BigDecimal grossTotal = new BigDecimal("31.50");
+        BigDecimal net = paymentGatewayService.calculateNetAmount(grossTotal);
+        BigDecimal vat = paymentGatewayService.calculateVatAmount(grossTotal);
+
+        assertEquals(new BigDecimal("26.92"), net);
+        assertEquals(new BigDecimal("4.58"), vat);
+        assertEquals(grossTotal, net.add(vat));
+    }
+
+    @Test
+    void completePayPalPayment_WhenCompleted_UpdatesTransactionAndOrderCleanly() {
+        Order order = createOrder(14L, new BigDecimal("31.50"));
+        PaymentTransaction tx = createPendingTx("BHP-PP01", order);
+        tx.setAmountEur(new BigDecimal("16.11"));
+        tx.setIdempotencyKey("idem_pp_01");
+        when(transactionRepository.findByTransactionReference("BHP-PP01")).thenReturn(Optional.of(tx));
+
+        PaymentTransaction completed = paymentGatewayService.completePayPalPayment(
+                "BHP-PP01", "8AB12345PP", "CAP-998877", "COMPLETED"
+        );
+
+        assertEquals(TransactionStatus.APPROVED, completed.getStatus());
+        assertEquals("PAYPAL_SANDBOX", completed.getPaymentProvider());
+        assertEquals("8AB12345PP", completed.getPaypalOrderId());
+        assertEquals("PLACENO", order.getStatus());
+        assertEquals("PayPal Sandbox", order.getPaymentMethod());
+        assertEquals(new BigDecimal("31.50"), completed.getAmountBam());
+        assertNotNull(completed.getCompletedAt());
+    }
+
+    @Test
+    void completePayPalPayment_DuplicateCall_ReturnsSameResultWithoutDoublePosting() {
+        Order order = createOrder(15L, new BigDecimal("31.50"));
+        PaymentTransaction tx = createPendingTx("BHP-PPDUP", order);
+        tx.setIdempotencyKey("idem_pp_dup");
+        when(transactionRepository.findByTransactionReference("BHP-PPDUP")).thenReturn(Optional.of(tx));
+
+        PaymentTransaction firstCall = paymentGatewayService.completePayPalPayment(
+                "BHP-PPDUP", "8AB99999PP", "CAP-111222", "COMPLETED"
+        );
+        PaymentTransaction secondCall = paymentGatewayService.completePayPalPayment(
+                "BHP-PPDUP", "8AB99999PP", "CAP-111222", "COMPLETED"
+        );
+
+        assertSame(firstCall, secondCall);
+        assertEquals(TransactionStatus.APPROVED, secondCall.getStatus());
+        verify(orderRepository, times(1)).save(order);
+        verify(transactionRepository, times(1)).save(tx);
+    }
+
+    @Test
+    void recordPayPalError_StoresTimeoutOrApiErrorWhileKeepingRetryablePendingState() {
+        Order order = createOrder(16L, new BigDecimal("25.00"));
+        PaymentTransaction tx = createPendingTx("BHP-PPERR", order);
+        when(transactionRepository.findByTransactionReference("BHP-PPERR")).thenReturn(Optional.of(tx));
+
+        PaymentTransaction updated = paymentGatewayService.recordPayPalError(
+                "BHP-PPERR",
+                "Isteklo je vrijeme čekanja (timeout) prilikom povezivanja sa PayPal Sandbox servisom."
+        );
+
+        assertEquals(TransactionStatus.PENDING, updated.getStatus());
+        assertEquals("NA_CEKANJU", order.getStatus());
+        assertTrue(updated.getBankResponseMessage().contains("timeout"));
+    }
+
+    @Test
     void submitCardDetails_BelowOrEqual15Km_ApprovesImmediatelyWithout3DS() {
         Order order = createOrder(2L, new BigDecimal("15.00"));
         PaymentTransaction tx = createPendingTx("BHP-LOW15", order);

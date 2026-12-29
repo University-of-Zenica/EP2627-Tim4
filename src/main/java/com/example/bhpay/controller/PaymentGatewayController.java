@@ -60,7 +60,7 @@ public class PaymentGatewayController {
     }
 
     @SuppressWarnings("unchecked")
-    private void syncBatchOrdersStatus(HttpSession session, Order primaryOrder, String targetStatus) {
+    private void syncBatchOrdersStatus(HttpSession session, Order primaryOrder, String targetStatus, String paymentMethod) {
         List<Long> batchIds = (List<Long>) session.getAttribute("checkoutBatchOrderIds");
         if (batchIds == null || batchIds.isEmpty()) {
             return;
@@ -70,6 +70,9 @@ public class PaymentGatewayController {
                 Order sibling = orderService.getOrderById(id);
                 if (sibling != null) {
                     sibling.setStatus(targetStatus);
+                    if (paymentMethod != null) {
+                        sibling.setPaymentMethod(paymentMethod);
+                    }
                     orderRepository.save(sibling);
                 }
             }
@@ -92,7 +95,7 @@ public class PaymentGatewayController {
 
         BigDecimal batchTotal = (BigDecimal) session.getAttribute("checkoutBatchTotalAmount");
         if (batchTotal != null && batchTotal.compareTo(tx.getAmountBam()) > 0 && tx.getStatus() == TransactionStatus.PENDING) {
-            tx.setAmountBam(batchTotal);
+            tx.setAmountBam(batchTotal.setScale(2, RoundingMode.HALF_UP));
             tx.setAmountEur(batchTotal.divide(EUR_EXCHANGE_RATE, 2, RoundingMode.HALF_UP));
             tx = transactionRepository.save(tx);
         }
@@ -102,6 +105,8 @@ public class PaymentGatewayController {
         }
         model.addAttribute("tx", tx);
         model.addAttribute("order", tx.getOrder());
+        model.addAttribute("netAmountBam", gatewayService.calculateNetAmount(tx.getAmountBam()));
+        model.addAttribute("vatAmountBam", gatewayService.calculateVatAmount(tx.getAmountBam()));
         model.addAttribute("loggedUser", loggedUser);
         model.addAttribute("paypalConfigured", payPalSandboxService.isConfigured());
         model.addAttribute("batchItems", session.getAttribute("checkoutItemsSnapshot"));
@@ -136,7 +141,8 @@ public class PaymentGatewayController {
             );
             gatewayService.recordPayPalOrderCreated(txRef, ppOrder.paypalOrderId());
             return "redirect:" + ppOrder.approvalUrl();
-        } catch (IllegalStateException e) {
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            gatewayService.recordPayPalError(txRef, e.getMessage());
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:/gateway/pay/" + tx.getOrder().getId();
         }
@@ -166,7 +172,9 @@ public class PaymentGatewayController {
                 : tx.getPaypalOrderId();
 
         if (effectivePaypalOrderId == null || effectivePaypalOrderId.isBlank()) {
-            redirectAttributes.addFlashAttribute("error", "Nedostaje identifikator PayPal narudžbe.");
+            String msg = "Nedostaje identifikator PayPal narudžbe.";
+            gatewayService.recordPayPalError(txRef, msg);
+            redirectAttributes.addFlashAttribute("error", msg);
             return "redirect:/gateway/pay/" + tx.getOrder().getId();
         }
 
@@ -183,13 +191,14 @@ public class PaymentGatewayController {
             );
 
             if (updated.getStatus() == TransactionStatus.APPROVED) {
-                syncBatchOrdersStatus(session, updated.getOrder(), "PLACENO");
+                syncBatchOrdersStatus(session, updated.getOrder(), "PLACENO", "PayPal Sandbox");
                 return "redirect:/payment-success/" + updated.getOrder().getId();
             }
 
-            syncBatchOrdersStatus(session, updated.getOrder(), "ODBIJENO");
+            syncBatchOrdersStatus(session, updated.getOrder(), "ODBIJENO", "PayPal Sandbox");
             return "redirect:/gateway/declined/" + updated.getTransactionReference();
-        } catch (IllegalStateException e) {
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            gatewayService.recordPayPalError(txRef, e.getMessage());
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:/gateway/pay/" + tx.getOrder().getId();
         }
@@ -213,7 +222,7 @@ public class PaymentGatewayController {
                 txRef,
                 "Kupac je otkazao plaćanje na PayPal Sandbox stranici."
         );
-        syncBatchOrdersStatus(session, cancelled.getOrder(), "OTKAZANO");
+        syncBatchOrdersStatus(session, cancelled.getOrder(), "OTKAZANO", "PayPal Sandbox");
         redirectAttributes.addFlashAttribute("error", "Plaćanje putem PayPal-a je otkazano. Narudžba nije naplaćena.");
         return "redirect:/gateway/pay/" + cancelled.getOrder().getId();
     }
@@ -246,11 +255,11 @@ public class PaymentGatewayController {
             }
 
             if (tx.getStatus() == TransactionStatus.DECLINED) {
-                syncBatchOrdersStatus(session, tx.getOrder(), "ODBIJENO");
+                syncBatchOrdersStatus(session, tx.getOrder(), "ODBIJENO", null);
                 return "redirect:/gateway/declined/" + tx.getTransactionReference();
             }
 
-            syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO");
+            syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO", null);
             return "redirect:/payment-success/" + tx.getOrder().getId();
 
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -303,10 +312,10 @@ public class PaymentGatewayController {
         try {
             PaymentTransaction tx = gatewayService.verifyThreeDSecure(txRef, otpCode);
             if (tx.getStatus() == TransactionStatus.DECLINED) {
-                syncBatchOrdersStatus(session, tx.getOrder(), "ODBIJENO");
+                syncBatchOrdersStatus(session, tx.getOrder(), "ODBIJENO", null);
                 return "redirect:/gateway/declined/" + tx.getTransactionReference();
             }
-            syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO");
+            syncBatchOrdersStatus(session, tx.getOrder(), "PLACENO", null);
             return "redirect:/payment-success/" + tx.getOrder().getId();
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
