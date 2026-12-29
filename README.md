@@ -136,3 +136,10 @@ Aplikacija koristi **PayPal Orders v2 Sandbox API** za obradu plaćanja u EUR va
 1. Klonirati repozitorij: `git clone https://github.com/University-of-Zenica/EP2627-Tim4.git` i ući u folder projekta (`cd EP2627-Tim4`).
 2. Pokrenuti aplikaciju putem terminala komandom `./mvnw spring-boot:run` (ili `.\mvnw.cmd spring-boot:run` na Windowsu) ili direktno iz **IntelliJ IDEA** okruženja.
 3. Otvoriti aplikaciju u web pregledniku na adresi `http://localhost:8080`.
+
+### Pristup H2 bazi podataka (H2 Console)
+Dok je aplikacija pokrenuta, pregled stanja baze podataka (narudžbe, platne transakcije, statusi plaćanja i poruke grešaka) dostupan je putem web konzole:
+- **URL:** `http://localhost:8080/h2-console`
+- **JDBC URL:** `jdbc:h2:mem:testdb`
+- **User Name:** `sa`
+- **Password:** *(ostaviti prazno)*
