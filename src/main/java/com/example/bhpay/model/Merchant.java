@@ -43,18 +43,23 @@ public class Merchant {
         this.iban = iban;
         this.commissionRate = commissionRate;
         this.city = city;
-        this.active = true;
     }
 
     // Obracun provizije BHPay-a
     public BigDecimal calculateCommission(BigDecimal amount) {
+        if (amount == null || commissionRate == null) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
         return amount.multiply(commissionRate)
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
     // Neto iznos koji pripada trgovcu
     public BigDecimal calculateNetAmount(BigDecimal amount) {
-        return amount.subtract(calculateCommission(amount));
+        if (amount == null) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return amount.subtract(calculateCommission(amount)).setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() {

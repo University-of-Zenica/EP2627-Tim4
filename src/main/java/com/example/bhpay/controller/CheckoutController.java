@@ -175,7 +175,7 @@ public class CheckoutController {
         }
 
         ShoppingCart cart = getOrCreateCart(session, loggedUser);
-        Product product = null;
+        Product product;
 
         if (productId != null) {
             product = productService.getProductById(productId);

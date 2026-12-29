@@ -16,6 +16,7 @@
             margin-bottom: 20px;
             font-size: 14px;
             font-weight: 600;
+            line-height: 1.5;
         }
         .paypal-box {
             background: #F4F8FF;
@@ -49,6 +50,11 @@
             line-height: 1.65;
         }
         .pp-info strong { color: var(--ink); }
+        .tax-breakdown {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--line);
+        }
     </style>
     <title>PayPal plaćanje - BHPay</title>
 </head>
@@ -89,9 +95,24 @@
                 <div class="line"><span>Kupac</span><span th:text="${order.customerName}">Kupac</span></div>
                 <div class="line"><span>Referenca</span><span th:text="${tx.transactionReference}">BHP-0000</span></div>
                 <div class="line"><span>Status</span><span th:text="${order.status}">NA_CEKANJU</span></div>
-                <div class="line"><span>Iznos (EUR)</span><span><span th:text="${tx.amountEur}">0.00</span> EUR</span></div>
+
+                <div class="tax-breakdown">
+                    <div class="line" th:if="${netAmountBam != null}">
+                        <span>Osnovica (bez PDV-a)</span>
+                        <span><span th:text="${netAmountBam}">0.00</span> KM</span>
+                    </div>
+                    <div class="line" th:if="${vatAmountBam != null}">
+                        <span>PDV (17%)</span>
+                        <span><span th:text="${vatAmountBam}">0.00</span> KM</span>
+                    </div>
+                    <div class="line">
+                        <span>Preračunato (kurs 1.95583)</span>
+                        <span><span th:text="${tx.amountEur}">0.00</span> EUR</span>
+                    </div>
+                </div>
+
                 <div class="line" style="margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--line);">
-                    <span>Za platiti</span>
+                    <span>Ukupno za platiti</span>
                     <span class="total"><span th:text="${tx.amountBam}">0.00</span> KM</span>
                 </div>
             </div>
@@ -131,10 +152,12 @@
     const paypalForm = document.getElementById('paypalForm');
     const paypalBtn = document.getElementById('paypalBtn');
 
-    paypalForm.addEventListener('submit', function () {
-        paypalBtn.disabled = true;
-        paypalBtn.textContent = 'Povezivanje sa PayPal Sandbox...';
-    });
+    if (paypalForm && paypalBtn) {
+        paypalForm.addEventListener('submit', function () {
+            paypalBtn.disabled = true;
+            paypalBtn.textContent = 'Povezivanje sa PayPal Sandbox...';
+        });
+    }
 </script>
 </body>
 </html>
