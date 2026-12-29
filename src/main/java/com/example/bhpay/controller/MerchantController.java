@@ -64,7 +64,7 @@ public class MerchantController {
 
         List<Order> orders;
         switch (normalizedStatus) {
-            case "PLACENO", "NA_CEKANJU", "OTKAZANO" ->
+            case "PLACENO", "NA_CEKANJU", "OTKAZANO", "ODBIJENO" ->
                     orders = orderRepository.findByMerchantIdAndStatusOrderByIdDesc(
                             merchant.getId(), normalizedStatus);
             default -> {
