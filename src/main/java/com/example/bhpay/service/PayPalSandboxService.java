@@ -5,6 +5,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -69,16 +71,24 @@ public class PayPalSandboxService {
                     .body(Map.class);
 
             if (response == null || !response.containsKey("access_token")) {
-                throw new IllegalStateException("PayPal nije vratio access_token.");
+                throw new IllegalStateException("PayPal Sandbox nije vratio pristupni token (access_token).");
             }
             return response.get("access_token").toString();
+        } catch (ResourceAccessException e) {
+            throw new IllegalStateException("Isteklo je vrijeme čekanja (timeout) ili je prekinuta veza prema PayPal Sandbox servisu prilikom autentifikacije. Pokušajte ponovo.", e);
+        } catch (HttpStatusCodeException e) {
+            throw new IllegalStateException("PayPal Sandbox autentifikacija nije uspjela (HTTP " + e.getStatusCode().value() + "). Provjerite API kredencijale.", e);
         } catch (RestClientException e) {
-            throw new IllegalStateException("Greška pri povezivanju sa PayPal Sandbox servisom (provjerite internet vezu ili API ključeve): " + e.getMessage(), e);
+            throw new IllegalStateException("Greška pri povezivanju sa PayPal Sandbox servisom: " + e.getMessage(), e);
         }
     }
 
     @SuppressWarnings("unchecked")
     public PayPalOrderResponse createSandboxOrder(String txReference, String idempotencyKey, BigDecimal amountEur, String description) {
+        if (amountEur == null || amountEur.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Iznos za naplatu mora biti veći od 0.00 EUR.");
+        }
+
         String accessToken = fetchAccessToken();
         String formattedAmount = amountEur.setScale(2, RoundingMode.HALF_UP).toPlainString();
 
@@ -135,8 +145,12 @@ public class PayPalSandboxService {
             }
 
             return new PayPalOrderResponse(paypalOrderId, approvalUrl, status);
+        } catch (ResourceAccessException e) {
+            throw new IllegalStateException("PayPal Sandbox nije odgovorio na vrijeme (timeout) prilikom kreiranja narudžbe. Transakcija nije naplaćena, možete pokušati ponovo.", e);
+        } catch (HttpStatusCodeException e) {
+            throw new IllegalStateException("PayPal Sandbox je odbio kreiranje narudžbe (HTTP " + e.getStatusCode().value() + "). Pokušajte ponovo.", e);
         } catch (RestClientException e) {
-            throw new IllegalStateException("PayPal Sandbox zahtjev za kreiranje narudžbe nije uspio (mogući timeout ili prekid veze): " + e.getMessage(), e);
+            throw new IllegalStateException("PayPal Sandbox zahtjev za kreiranje narudžbe nije uspio: " + e.getMessage(), e);
         }
     }
 
@@ -175,6 +189,10 @@ public class PayPalSandboxService {
             }
 
             return new PayPalCaptureResponse(paypalOrderId, captureId, status);
+        } catch (ResourceAccessException e) {
+            throw new IllegalStateException("Isteklo je vrijeme čekanja (timeout) prilikom potvrde naplate na PayPal Sandbox servisu. Provjerite status narudžbe prije ponovnog pokušaja.", e);
+        } catch (HttpStatusCodeException e) {
+            throw new IllegalStateException("PayPal Sandbox nije prihvatio potvrdu naplate (HTTP " + e.getStatusCode().value() + ").", e);
         } catch (RestClientException e) {
             throw new IllegalStateException("PayPal Sandbox potvrda naplate (capture) nije uspjela: " + e.getMessage(), e);
         }

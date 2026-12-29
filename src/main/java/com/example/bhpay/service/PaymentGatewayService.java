@@ -21,7 +21,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class PaymentGatewayService {
 
-    private static final BigDecimal EUR_EXCHANGE_RATE = new BigDecimal("1.95583");
+    public static final BigDecimal EUR_EXCHANGE_RATE = new BigDecimal("1.95583");
+    public static final BigDecimal VAT_RATE = new BigDecimal("0.17");
+    public static final BigDecimal VAT_DIVISOR = new BigDecimal("1.17");
     private static final BigDecimal THREE_DS_THRESHOLD = new BigDecimal("15.00");
     private static final int MAX_3DS_ATTEMPTS = 3;
 
@@ -38,10 +40,37 @@ public class PaymentGatewayService {
         this.orderRepository = orderRepository;
     }
 
+    /**
+     * P04 obračun: maloprodajna cijena u BiH sadrži 17% PDV-a.
+     * Osnovica (neto) = Bruto / 1.17 zaokruženo na 2 decimale.
+     */
+    public BigDecimal calculateNetAmount(BigDecimal grossAmountBam) {
+        if (grossAmountBam == null) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        return grossAmountBam.divide(VAT_DIVISOR, 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * P04 obračun: PDV (17%) = Bruto - Osnovica (osigurava da Osnovica + PDV == Bruto bez greške zaokruživanja).
+     */
+    public BigDecimal calculateVatAmount(BigDecimal grossAmountBam) {
+        if (grossAmountBam == null) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal gross = grossAmountBam.setScale(2, RoundingMode.HALF_UP);
+        return gross.subtract(calculateNetAmount(gross)).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal convertBamToEur(BigDecimal amountBam) {
+        if (amountBam == null) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        return amountBam.divide(EUR_EXCHANGE_RATE, 2, RoundingMode.HALF_UP);
+    }
+
     @Transactional
     public PaymentTransaction initiateTransaction(Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Narudžba ne postoji: " + orderId));
+
+        if (order.getAmount() == null || order.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Iznos narudžbe mora biti veći od 0.00 KM.");
+        }
 
         return transactionRepository.findByOrderId(orderId).map(existing -> {
             if (existing.getStatus() == TransactionStatus.DECLINED
@@ -51,25 +80,34 @@ public class PaymentGatewayService {
                 existing.setBankResponseMessage(null);
                 existing.setCompletedAt(null);
                 existing.setPaypalOrderId(null);
+                existing.setAmountBam(order.getAmount().setScale(2, RoundingMode.HALF_UP));
+                existing.setAmountEur(convertBamToEur(order.getAmount()));
                 existing.setIdempotencyKey("idem_" + UUID.randomUUID());
                 threeDsAttempts.remove(existing.getTransactionReference());
                 order.setStatus("NA_CEKANJU");
                 orderRepository.save(order);
                 return transactionRepository.save(existing);
             }
-            if (existing.getIdempotencyKey() == null) {
-                existing.setIdempotencyKey("idem_" + UUID.randomUUID());
+            if (existing.getStatus() == TransactionStatus.PENDING) {
+                BigDecimal expectedBam = order.getAmount().setScale(2, RoundingMode.HALF_UP);
+                if (existing.getAmountBam() == null || existing.getAmountBam().compareTo(expectedBam) != 0) {
+                    existing.setAmountBam(expectedBam);
+                    existing.setAmountEur(convertBamToEur(expectedBam));
+                }
+                if (existing.getIdempotencyKey() == null) {
+                    existing.setIdempotencyKey("idem_" + UUID.randomUUID());
+                }
                 return transactionRepository.save(existing);
             }
             return existing;
         }).orElseGet(() -> {
             PaymentTransaction tx = new PaymentTransaction();
             tx.setOrder(order);
-            tx.setAmountBam(order.getAmount());
-            tx.setAmountEur(order.getAmount().divide(EUR_EXCHANGE_RATE, 2, RoundingMode.HALF_UP));
+            tx.setAmountBam(order.getAmount().setScale(2, RoundingMode.HALF_UP));
+            tx.setAmountEur(convertBamToEur(order.getAmount()));
             tx.setTransactionReference("BHP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
             tx.setIdempotencyKey("idem_" + UUID.randomUUID());
-            tx.setPaymentProvider("BHPAY_CARD");
+            tx.setPaymentProvider("PAYPAL_SANDBOX");
             tx.setStatus(TransactionStatus.PENDING);
             return transactionRepository.save(tx);
         });
@@ -89,11 +127,36 @@ public class PaymentGatewayService {
     }
 
     @Transactional
+    public PaymentTransaction recordPayPalError(String txRef, String errorMessage) {
+        PaymentTransaction tx = getByReference(txRef);
+        if (tx.getStatus() == TransactionStatus.APPROVED) {
+            return tx;
+        }
+        tx.setPaymentProvider("PAYPAL_SANDBOX");
+        tx.setStatus(TransactionStatus.PENDING);
+        tx.setBankResponseMessage("Greška/timeout vanjskog servisa: " + errorMessage);
+        Order order = tx.getOrder();
+        if (order != null && !"PLACENO".equals(order.getStatus())) {
+            order.setStatus("NA_CEKANJU");
+            orderRepository.save(order);
+        }
+        return transactionRepository.save(tx);
+    }
+
+    @Transactional
     public PaymentTransaction completePayPalPayment(String txRef, String paypalOrderId, String captureId, String paypalStatus) {
         PaymentTransaction tx = getByReference(txRef);
 
+        // Idempotentnost: ponovljeni poziv za već odobrenu transakciju vraća isti rezultat bez duplog knjiženja
         if (tx.getStatus() == TransactionStatus.APPROVED) {
             return tx;
+        }
+
+        if (tx.getIdempotencyKey() != null && !tx.getIdempotencyKey().isBlank()) {
+            Optional<PaymentTransaction> alreadyApprovedByKey = transactionRepository.findByIdempotencyKey(tx.getIdempotencyKey());
+            if (alreadyApprovedByKey.isPresent() && alreadyApprovedByKey.get().getStatus() == TransactionStatus.APPROVED) {
+                return alreadyApprovedByKey.get();
+            }
         }
 
         Order order = tx.getOrder();
@@ -107,6 +170,7 @@ public class PaymentGatewayService {
             tx.setBankResponseMessage("PayPal Sandbox odobreno (Capture ID: " + captureId + ").");
             tx.setCompletedAt(LocalDateTime.now());
             order.setStatus("PLACENO");
+            order.setPaymentMethod("PayPal Sandbox");
         } else {
             tx.setStatus(TransactionStatus.DECLINED);
             tx.setBankResponseMessage("PayPal Sandbox nije potvrdio uplatu (Status: " + paypalStatus + ").");

@@ -19,7 +19,7 @@ public class PaymentTransaction {
     private String idempotencyKey;
 
     @Column(nullable = false)
-    private String paymentProvider = "BHPAY_CARD";
+    private String paymentProvider;
 
     @Column(unique = true)
     private String paypalOrderId;
