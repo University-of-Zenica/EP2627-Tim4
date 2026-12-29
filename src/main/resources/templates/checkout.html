@@ -23,6 +23,10 @@
     <h1>Završetak narudžbe</h1>
     <p class="lead">Provjerite stavke narudžbe, adresu dostave i potvrdite prelazak na kartično plaćanje.</p>
 
+    <div th:if="${errorMessage != null}" class="alert error" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid #e0a0a0; background: #fdecec; color: #8a1f1f;">
+        <span th:text="${errorMessage}">Greška pri validaciji</span>
+    </div>
+
     <div class="checkout">
         <section class="panel summary" th:attr="data-cat=${product.category}">
             <div class="tile-top">
@@ -56,17 +60,23 @@
         </section>
 
         <section class="panel">
-            <form action="/process-payment" method="POST">
+            <form action="/process-payment" method="POST" novalidate>
                 <input type="hidden" name="productId" th:value="${product.id}" />
 
                 <label for="customerName">Ime i prezime kupca</label>
-                <input id="customerName" type="text" name="customerName" th:value="${defaultName}" required placeholder="npr. Amina Memić" />
+                <input id="customerName" type="text" name="customerName"
+                       th:value="${checkoutName != null ? checkoutName : defaultName}"
+                       required placeholder="npr. Amina Memić" />
 
                 <label for="customerEmail">Email za potvrdu</label>
-                <input id="customerEmail" type="email" name="customerEmail" th:value="${defaultEmail}" required placeholder="amina@unze.ba" />
+                <input id="customerEmail" type="email" name="customerEmail"
+                       th:value="${checkoutEmail != null ? checkoutEmail : defaultEmail}"
+                       required placeholder="amina@unze.ba" />
 
                 <label for="customerPhone">Telefon za dostavu</label>
-                <input id="customerPhone" type="text" name="customerPhone" th:value="${defaultPhone}" placeholder="npr. +387 61 000 000" />
+                <input id="customerPhone" type="text" name="customerPhone"
+                       th:value="${checkoutPhone != null ? checkoutPhone : defaultPhone}"
+                       placeholder="npr. +387 61 000 000" />
 
                 <div th:if="${!#lists.isEmpty(addresses)}" style="margin: 14px 0;">
                     <label>Sačuvane adrese</label>
@@ -75,7 +85,7 @@
                             <input type="radio"
                                    name="selectedAddressId"
                                    th:value="${addr.id}"
-                                   th:checked="${defaultAddress != null && defaultAddress.id == addr.id}" />
+                                   th:checked="${checkoutSelectedAddressId != null ? checkoutSelectedAddressId == addr.id : (defaultAddress != null && defaultAddress.id == addr.id)}" />
                             <span>
                                 <strong th:text="${addr.label}">Kuća</strong>:
                                 <span th:text="${addr.formattedAddress}">Ulica 1, 71000 Sarajevo</span>
@@ -86,14 +96,19 @@
 
                 <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);">
                     <label for="shippingStreet">Ili unesite novu adresu</label>
-                    <input id="addressLabel" type="text" name="addressLabel" placeholder="Oznaka (npr. Kuća)" style="margin-bottom: 8px;" />
-                    <input id="shippingStreet" type="text" name="shippingStreet" placeholder="Ulica i broj" style="margin-bottom: 8px;" />
+                    <input id="addressLabel" type="text" name="addressLabel"
+                           th:value="${checkoutAddressLabel}" placeholder="Oznaka (npr. Kuća)" style="margin-bottom: 8px;" />
+                    <input id="shippingStreet" type="text" name="shippingStreet"
+                           th:value="${checkoutStreet}" placeholder="Ulica i broj" style="margin-bottom: 8px;" />
                     <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
-                        <input id="shippingPostalCode" type="text" name="shippingPostalCode" placeholder="Poštanski broj" />
-                        <input id="shippingCity" type="text" name="shippingCity" placeholder="Grad" />
+                        <input id="shippingPostalCode" type="text" name="shippingPostalCode"
+                               th:value="${checkoutPostalCode}" placeholder="Poštanski broj" />
+                        <input id="shippingCity" type="text" name="shippingCity"
+                               th:value="${checkoutCity}" placeholder="Grad" />
                     </div>
                     <label style="display: flex; gap: 8px; align-items: center; font-weight: normal; margin-top: 8px;">
-                        <input type="checkbox" name="saveNewAddress" value="true" />
+                        <input type="checkbox" name="saveNewAddress" value="true"
+                               th:checked="${checkoutSaveNewAddress}" />
                         Sačuvaj ovu adresu u moj profil
                     </label>
                 </div>
